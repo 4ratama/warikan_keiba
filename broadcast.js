@@ -18,10 +18,11 @@ function drawStand(c, W, height, scroll) {
   }
 }
 
+const TV_W = 600, TV_H = 660; // 中継画面の大きさ(内部座標)
 const RUN_SPEED = 1.6; // 背景の流れる速さ(画面幅の何倍/秒)。大きいほど疾走感が出る
 function drawRace() {
   drawMap();
-  const c = R.ctx, g = RG, W = g.W, H = g.H;
+  const c = R.tvCtx, W = TV_W, H = TV_H;
   const horizon = H * 0.42;
 
   // カメラ:先頭集団を追う。離れたら引く
@@ -53,7 +54,7 @@ function drawRace() {
     return p > lead ? sx(lead) + (p - lead) * far : p < lo ? sx(lo) + (p - lo) * far : sx(p);
   };
 
-  c.setTransform(R.k, 0, 0, R.k, 0, 0);
+  c.setTransform(R.tk, 0, 0, R.tk, 0, 0);
   c.clearRect(0, 0, W, H);
   // 背景(奥ほどゆっくり流れる)
   drawStand(c, W, horizon, scroll * 0.35);
@@ -160,10 +161,7 @@ function drawRace() {
     c.globalAlpha = 1;
   });
 
-  // 全体マップ(右上)と中継テロップ
-  const mw = W > H ? W * 0.22 : W * 0.26, mh = mw * g.H / g.W;
-  c.drawImage(R.mapCtx.canvas, W - mw - 10, 10, mw, mh);
-  c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(W - mw - 10, 10, mw, mh);
+  // 中継テロップ
   const top = ord[0];
   c.fillStyle = 'rgba(20,16,40,.88)'; c.fillRect(10, 10, W * 0.62, 62);
   c.fillStyle = '#d62828'; c.fillRect(10, 10, 10, 62);
@@ -175,4 +173,17 @@ function drawRace() {
     c.font = '34px "Reggae One", sans-serif'; c.lineWidth = 7; c.strokeStyle = INK; c.fillStyle = '#ffd60a'; c.textAlign = 'center';
     c.strokeText('各馬ゲートイン…', W / 2, H * 0.38); c.fillText('各馬ゲートイン…', W / 2, H * 0.38);
   }
+  composite();
+}
+/* サーキットを全面に描き、その中央に中継画面を重ねる */
+function composite() {
+  const c = R.ctx, cw = c.canvas.width, ch = c.canvas.height, map = R.mapCtx.canvas, tv = R.tvCtx.canvas;
+  c.drawImage(map, (cw - map.width) / 2, (ch - map.height) / 2);
+  const x = Math.round((cw - tv.width) / 2), y = Math.round((ch - tv.height) / 2);
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24;
+  c.fillStyle = '#16121c'; c.fillRect(x - 6, y - 6, tv.width + 12, tv.height + 12);
+  c.restore();
+  c.drawImage(tv, x, y);
+  c.strokeStyle = '#ffd60a'; c.lineWidth = 4; c.strokeRect(x - 2, y - 2, tv.width + 4, tv.height + 4);
 }

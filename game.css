@@ -228,3 +228,12 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
 .game .ci-main{transform:skewX(-8deg)}
 @keyframes quake{0%{translate:-1px 1px}100%{translate:1px -1px}}
 @media (prefers-reduced-motion:reduce){.game .title-quote{animation:none}}
+
+/* ---- レース:サーキットを全面に敷いて、中央に中継画面 ---- */
+.race-screen{display:block;padding:0;background:#16121c}
+.race-screen .race-area{position:absolute;inset:0}
+.race-screen .race-box{position:absolute;inset:0;border-radius:0;box-shadow:none}
+.race-screen .race-top{position:absolute;z-index:9;left:8px;right:0;top:calc(8px + env(safe-area-inset-top))}
+.race-screen #standings{position:absolute;z-index:9;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom))}
+.race-screen #standings li{background:rgba(20,16,40,.85)}
+.race-screen #standings li.fin{background:rgba(255,200,0,.92)}

@@ -517,18 +517,22 @@ function renderRace() {
       <ol id="standings"></ol>
     </div>`;
   const area = $('#raceArea');
-  const aw = area.clientWidth, ah = Math.max(200, area.clientHeight - 60);
-  RG = geom(ah > aw * 1.05);
-  const scale = Math.min(aw / RG.W, ah / RG.H);
-  const cssW = Math.floor(RG.W * scale), cssH = Math.floor(RG.H * scale);
-  const cv = $('#raceCanvas');
+  const aw = area.clientWidth, ah = area.clientHeight;
+  RG = geom(ah > aw);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
-  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  const cv = $('#raceCanvas');
+  cv.style.width = aw + 'px'; cv.style.height = ah + 'px';
+  cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr);
+  // サーキットは画面を覆う倍率、中継画面は中央に収まる大きさ
+  const cover = Math.max(aw / RG.W, ah / RG.H);
+  const tvW = Math.floor(Math.min(aw * 0.96, ah * 0.62 * TV_W / TV_H)), tvH = Math.round(tvW * TV_H / TV_W);
+  const layer = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }).getContext('2d');
   const n = M.gates.length;
   const inner = -RG.TB / 2 + 14, outer = RG.TB / 2 - 14;
   R = {
-    ctx: cv.getContext('2d'), mapCtx: Object.assign(document.createElement('canvas'), { width: cv.width >> 1, height: cv.height >> 1 }).getContext('2d'), k: scale * dpr, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
+    ctx: cv.getContext('2d'),
+    mapCtx: layer(RG.W * cover * dpr, RG.H * cover * dpr), mk: cover * dpr,
+    tvCtx: layer(tvW * dpr, tvH * dpr), tk: tvW * dpr / TV_W, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
     done: false, finished: [], popups: [], leader: null, lastBig: -99, slowT: 0, gateT: 0,
     ev1: rand(9, 13), ev2: rand(17, 21), ev1Done: false, ev2Done: false, raf: 0, timers: [], silent: false, endTimer: null,
     // アイテム関連
@@ -953,7 +957,7 @@ function updateStandings() {
 const EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 function drawMap() {
   const c = R.mapCtx, g = RG;
-  c.setTransform(R.k / 2, 0, 0, R.k / 2, 0, 0);
+  c.setTransform(R.mk, 0, 0, R.mk, 0, 0);
     c.fillStyle = '#9edc78'; c.fillRect(-g.W, -g.H, g.W * 3, g.H * 3);
   c.fillStyle = '#93d36c';
   for (let x = 0; x < Math.max(g.W, g.H); x += 60) g.rot ? c.fillRect(0, x, g.W, 30) : c.fillRect(x, 0, 30, g.H);
