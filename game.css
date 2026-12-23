@@ -294,3 +294,5 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
 
 .cust-btns{flex-wrap:nowrap;gap:6px}
 .game .cust-btns .g-btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;font-size:.92rem;white-space:nowrap}
+.cust-head{position:relative;padding-left:78px;padding-right:8px}
+.cust-back{position:absolute;left:4px;top:50%;transform:translateY(-50%);padding:6px 10px;border:2px solid #c9961a;background:#000;color:#ffd60a;font-family:var(--geki);font-size:.8rem;text-shadow:none;cursor:pointer;white-space:nowrap}

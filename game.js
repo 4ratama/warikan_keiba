@@ -363,7 +363,7 @@ function freeCombos(pid) {
 }
 function makeDraft(pid, forceRandom) {
   const { colors, names } = takenBy(pid);
-  const saved = !forceRandom && (M.entries[pid] || state.horses[pid]);
+  const saved = !forceRandom && (M.pending?.[pid] || M.entries[pid] || state.horses[pid]);
   const d = saved ? withDefaults(saved) : { name: '', ...DEFAULT_LOOK };
   if (colors.has(d.color)) {
     const [color, pattern] = pickR(freeCombos(pid));
@@ -375,6 +375,7 @@ function makeDraft(pid, forceRandom) {
 function startCustom() {
   M.order = [...M.racers];
   M.entries = {};
+  M.pending = {}; // 「戻る」で離れたときの作りかけ
   M.turn = 0;
   M.draft = makeDraft(M.order[0]);
   show('intro');
@@ -385,7 +386,7 @@ function skipCustom() {
   for (; M.turn < M.order.length; M.turn++) {
     const pid = M.order[M.turn];
     const d = makeDraft(pid);
-    if (!M.entries[pid] && !state.horses[pid]) { // 初めての人は見た目をランダムに
+    if (!M.pending?.[pid] && !M.entries[pid] && !state.horses[pid]) { // 初めての人は見た目をランダムに
       // まだの人が前回使った色は、できるだけ空けておく
       const free = freeCombos(pid), saved = new Set(M.order.slice(M.turn + 1).map(id => state.horses[id]?.color));
       const fresh = free.filter(([c]) => !saved.has(c));
@@ -414,7 +415,7 @@ function renderCust() {
   const d = M.draft;
   screenEl.innerHTML = `
     <div class="cust">
-      <div class="cust-head outline">${esc(personName(pid))} さんの馬 <span class="n">${M.turn + 1} / ${M.order.length}</span></div>
+      <div class="cust-head outline"><button type="button" class="cust-back" data-act="custBack">◀ 戻る</button>${esc(personName(pid))} さんの馬 <span class="n">${M.turn + 1} / ${M.order.length}</span></div>
       <div class="stage"><canvas id="custPrev" width="520" height="380"></canvas></div>
       <div class="opts">${OPTS.map(o => {
         const idx = o.list.findIndex(x => x.v === d[o.key]);
@@ -1272,6 +1273,13 @@ screenEl.addEventListener('click', e => {
     case 'toIntro': if (!$('#modeOk').disabled) startCustom(); break;
     case 'toCust': show('cust'); break;
     case 'skipCust': skipCustom(); break;
+    case 'custBack': // 前の人の馬へ。最初の人はひとつ前の画面へ
+      if (M.turn === 0) { M.pending[M.order[0]] = M.draft; show('intro'); break; }
+      M.pending[M.order[M.turn]] = M.draft;
+      M.turn--;
+      M.draft = makeDraft(M.order[M.turn]);
+      show('cust');
+      break;
     case 'randomLook': {
       const pid = M.order[M.turn];
       const free = freeCombos(pid);
