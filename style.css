@@ -151,8 +151,12 @@ main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-in
 /* 支払い画面の左下の歯車 */
 .gear,.gear-menu{position:fixed;left:12px;z-index:50;display:none}
 body[data-tab="pay"] .gear{display:block;bottom:calc(12px + env(safe-area-inset-bottom));width:40px;height:40px;border:0;border-radius:50%;background:rgba(31,35,64,.28);color:#fff;font-size:1.2rem;cursor:pointer}
-body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;flex-direction:column;gap:14px;bottom:calc(60px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px));padding:14px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-.gear-menu .gm-row{display:flex;align-items:center;gap:10px;color:#1f2340}
-.gear-menu .gm-row b{width:1.2em;font-size:1.2rem}
-.gear-menu input[type=range]{flex:1;min-width:0;height:36px;accent-color:#1f2340;touch-action:none}
-.gear-menu output{width:5.5em;font-weight:800;font-size:.9rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;gap:10px;bottom:calc(60px + env(safe-area-inset-bottom));width:min(280px,calc(100vw - 24px));padding:12px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.gear-menu .gm-col{flex:1;min-width:0;text-align:center;color:#1f2340}
+.gear-menu .gm-col b{font-size:1.2rem}
+.gear-menu .gm-drum{position:relative;margin-top:4px}
+.gear-menu .gm-drum::before{content:"";position:absolute;left:0;right:0;top:40px;height:40px;border-radius:10px;background:#f0f0f5}
+.gear-menu .gm-wheel{position:relative;height:120px;padding:40px 0;box-sizing:border-box;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.gear-menu .gm-wheel::-webkit-scrollbar{display:none}
+.gear-menu .gm-item{height:40px;line-height:40px;scroll-snap-align:center;font-weight:800;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;user-select:none}
+.gear-menu .gm-item.on{opacity:1}

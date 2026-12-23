@@ -11,32 +11,44 @@ const RIG = { win: null, lose: null };
   const menu = document.createElement('div');
   menu.className = 'gear-menu'; menu.hidden = true;
   document.body.append(gear, menu);
-  /* スライダーの位置 0 = 指定なし、1〜 = メンバー */
+  /* ドラムロール。片方で選んだ人は、もう片方の一覧に出さない */
   const KEYS = [['win', 'W'], ['lose', 'L']];
-  const indexOf = k => state.people.findIndex(p => p.id === RIG[k]) + 1;
+  const ITEM_H = 40;
+  const other = k => (k === 'win' ? 'lose' : 'win');
+  const choices = k => [null, ...state.people.filter(p => p.id !== RIG[other(k)])]; // 先頭は指定なし
+  const wheel = k => menu.querySelector(`.gm-wheel[data-k="${k}"]`);
 
+  function fill(k) {
+    const el = wheel(k), list = choices(k);
+    el.innerHTML = list.map((p, i) => `<div class="gm-item" data-i="${i}">${p ? esc(p.name || '名無し') : '—'}</div>`).join('');
+    el.scrollTop = Math.max(0, list.findIndex(p => p && p.id === RIG[k])) * ITEM_H;
+    mark(k);
+  }
+  function mark(k) {
+    const list = choices(k), at = Math.max(0, list.findIndex(p => p && p.id === RIG[k]));
+    [...wheel(k).children].forEach((c, i) => c.classList.toggle('on', i === at));
+  }
   function draw() {
     menu.innerHTML = KEYS.map(([k, label]) => `
-      <label class="gm-row"><b>${label}</b><input type="range" min="0" max="${state.people.length}" step="1" data-k="${k}" aria-label="${label}"><output></output></label>`).join('');
-    sync();
+      <div class="gm-col"><b>${label}</b><div class="gm-drum"><div class="gm-wheel" data-k="${k}" role="listbox" aria-label="${label}"></div></div></div>`).join('');
+    KEYS.forEach(([k]) => {
+      fill(k);
+      wheel(k).addEventListener('scroll', () => {
+        const list = choices(k);
+        const p = list[clamp(Math.round(wheel(k).scrollTop / ITEM_H), 0, list.length - 1)];
+        const id = p ? p.id : null;
+        if (id === RIG[k]) return;
+        RIG[k] = id;
+        mark(k);
+        fill(other(k));
+      }, { passive: true });
+    });
   }
-  /* 入力欄は作り直さずに値と名前だけ更新する(ドラッグが切れないように) */
-  function sync() {
-    for (const [k] of KEYS) {
-      const el = menu.querySelector(`input[data-k="${k}"]`), i = indexOf(k);
-      el.value = i;
-      const p = state.people[i - 1];
-      el.nextElementSibling.textContent = p ? (p.name || '名無し') : '—';
-    }
-  }
-  gear.addEventListener('click', () => { menu.hidden = !menu.hidden; if (!menu.hidden) draw(); });
-  menu.addEventListener('input', e => {
-    const k = e.target.dataset.k, other = k === 'win' ? 'lose' : 'win';
-    const p = state.people[Number(e.target.value) - 1];
-    RIG[k] = p ? p.id : null;
-    if (RIG[other] === RIG[k]) RIG[other] = null;
-    sync();
+  menu.addEventListener('click', e => {
+    const it = e.target.closest('.gm-item');
+    if (it) it.parentElement.scrollTo({ top: it.dataset.i * ITEM_H, behavior: 'smooth' });
   });
+  gear.addEventListener('click', () => { menu.hidden = !menu.hidden; if (!menu.hidden) draw(); });
   document.addEventListener('pointerdown', e => { if (e.target !== gear && !menu.contains(e.target)) menu.hidden = true; });
   document.querySelector('.tabs').addEventListener('click', () => { menu.hidden = true; });
 })();
