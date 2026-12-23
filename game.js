@@ -597,9 +597,16 @@ function renderRace() {
     done: false, finished: [], popups: [], leader: null, lastBig: -99, slowT: 0, gateT: 0,
     ev1: rand(9, 13), ev2: rand(17, 21), ev1Done: false, ev2Done: false, raf: 0, timers: [], silent: false, endTimer: null,
     // アイテム関連
-    boxes: [0.2, 0.45, 0.68].map(pos => ({ pos: pos + rand(-0.03, 0.03), taken: {} })),
+    // アイテムボックスはコース幅いっぱいに5個並ぶ(取られた箱だけ一定時間消える)
+    boxes: [0.2, 0.45, 0.68].map(pos => ({ pos: pos + rand(-0.03, 0.03), slots: [0, 1, 2, 3, 4].map(k => ({ d: inner + (outer - inner) * k / 4, t: -9 })) })),
     panels: [rand(0.3, 0.4), rand(0.55, 0.62), rand(0.78, 0.86)].map(pos => ({ pos })),
+    // 障害物・にんじんはコース上の決まった位置に置く(その位置を通った馬だけが当たる)
+    fences: Array.from({ length: Math.ceil(n * 0.7) + 1 }, () => ({ pos: rand(0.12, 0.88), d: rand(inner, outer), hit: {} })),
+    carrots: Array.from({ length: Math.ceil(n * 0.5) + 1 }, () => ({ pos: rand(0.15, 0.9), d: rand(inner, outer), done: false })),
     bananas: [], throws: [], shells: [], fx: [], blueAt: rand(0.62, 0.88), blueDone: false,
+    // ゴール前のロケット:先頭がこの位置まで来たら下位の馬の前に出現
+    rocketAt: [rand(0.68, 0.76), rand(0.8, 0.88)], rockets: [],
+    L: 2 * RG.S + 2 * Math.PI * RG.Rc, IN: inner, OUT: outer,
     lanes: M.gates.map((pid, i) => {
       const h = M.entries[pid];
       return {
@@ -607,11 +614,11 @@ function renderRace() {
         d: n === 1 ? 0 : inner + (outer - inner) * i / (n - 1),
         p: -0.11 - i * 0.012, p0: -0.11 - i * 0.012, mul: 1, tgt: 1, next: 0, fall: 0, fallType: '', slow: 0, boost: 0, boostMul: 1, rb: rand(0, 1),
         jump: 0, rank: null, finT: null, lowT: -99, gait: Math.random() * 6, item: null, itemT: 0, star: 0, slip: 0,
-        fences: Array.from({ length: Math.random() < 0.5 ? 1 : 2 }, () => ({ pos: rand(0.12, 0.88), done: false })).sort((a, b) => a.pos - b.pos),
-        carrots: Math.random() < 0.7 ? [{ pos: rand(0.15, 0.9), done: false }] : [],
+        rocket: 0, dTgt: 0, dv: 0, steerT: rand(0.3, 1.2), squeeze: 0,
       };
     }),
   };
+  R.lanes.forEach(l => { l.dTgt = l.d; });
   R.raf = requestAnimationFrame(raceLoop);
 }
 function stopRace() {
@@ -704,6 +711,53 @@ function useItem(l, ord) {
   }
 }
 
+/* 横方向の動き:インコースを狙ったり、前が詰まると外から抜きに行ったり。
+   ただし他の馬とは完全に重ならないように押し広げる */
+const GAP_S = 36, GAP_D = 18; // 前後・左右の最低間隔(コース座標)
+function steer(dt) {
+  const run = R.lanes.filter(l => !l.rank);
+  const IN = R.IN, OUT = R.OUT, L = R.L;
+  for (const l of run) {
+    if (l.fall > 0) { l.dTgt = l.d; continue; }
+    if (R.t >= l.steerT) { // 進路を選び直す
+      l.steerT = R.t + rand(0.7, 1.8);
+      const r = Math.random();
+      const band = Math.min(OUT - IN, 20 + run.length * 4); // 頭数が多いほどインの取り合いは広めに
+      l.dTgt = r < 0.6 ? rand(IN, IN + band) : r < 0.85 ? rand(IN, OUT) : rand(OUT - 24, OUT);
+    }
+    // すぐ前に馬がいたら、空いている側へ並びかける
+    const blk = run.find(o => o !== l && (o.p - l.p) * L > 0 && (o.p - l.p) * L < 60 && Math.abs(o.d - l.d) < GAP_D + 2);
+    if (blk) {
+      const sides = [blk.d - GAP_D - 6, blk.d + GAP_D + 6].filter(d => d >= IN && d <= OUT);
+      if (sides.length) l.dTgt = sides.reduce((a, b) => Math.abs(a - l.d) <= Math.abs(b - l.d) ? a : b);
+    }
+    l.dv += (clamp((l.dTgt - l.d) * 2.5, -40, 40) - l.dv) * Math.min(1, dt * 5);
+    l.d = clamp(l.d + l.dv * dt, IN, OUT);
+  }
+  // 重なり防止(楕円の範囲内に入った2頭を左右に押し広げる)
+  run.forEach(l => { l.squeeze = 0; });
+  for (let it = 0; it < 3; it++) {
+    for (let i = 0; i < run.length; i++) for (let j = i + 1; j < run.length; j++) {
+      const a = run[i], b = run[j];
+      const ds = (b.p - a.p) * L, dd = b.d - a.d;
+      if ((ds / GAP_S) ** 2 + (dd / GAP_D) ** 2 >= 1) continue;
+      const need = GAP_D * Math.sqrt(Math.max(0, 1 - (ds / GAP_S) ** 2));
+      const sg = dd !== 0 ? Math.sign(dd) : (a.idx < b.idx ? 1 : -1);
+      const push = Math.min((need - Math.abs(dd)) / 2, 150 * dt);
+      a.d = clamp(a.d - sg * push, IN, OUT); b.d = clamp(b.d + sg * push, IN, OUT);
+      if (it === 2) {
+        const dd2 = Math.abs(b.d - a.d);
+        if (dd2 >= GAP_D) continue;
+        // 横に押し広げきれない時は後ろの馬が下がって譲る
+        const [fr, bk] = ds >= 0 ? [b, a] : [a, b];
+        const needS = GAP_S * Math.sqrt(1 - (dd2 / GAP_D) ** 2) / L;
+        const def = bk.p - (fr.p - needS);
+        if (def > 0) { bk.p -= Math.min(def, BASE * 1.2 * dt); bk.squeeze = 1; }
+      }
+    }
+  }
+}
+
 function step(dt) {
   const t0 = R.t;
   R.t += dt;
@@ -737,18 +791,33 @@ function step(dt) {
     if (l.boost > 0) { v *= l.boostMul; l.boost -= dt; }
     if (l.star > 0) { v *= 1.5; l.star -= dt; }
     if (l.fall > 0) {
-      v = l.fallType === 'spin' ? v * 0.15 : 0; l.fall -= dt;
-      if (l.fall <= 0) { l.slow = 1.4; popup(l, l.fallType === 'jockey' ? '再騎乗!' : '復活!', '#b3e5fc'); l.fallType = ''; }
+      // 青甲羅は「吹っ飛んでよろける」程度(完全には止まらない)
+      v = l.fallType === 'spin' ? v * 0.15 : l.fallType === 'boom' ? v * 0.35 : 0; l.fall -= dt;
+      if (l.fall <= 0) {
+        if (l.fallType !== 'boom') l.slow = 1.4;
+        popup(l, l.fallType === 'jockey' ? '再騎乗!' : '復活!', '#b3e5fc'); l.fallType = '';
+      }
     } else if (l.slow > 0) { v *= 0.6; l.slow -= dt; }
+    if (l.rocket > 0) { v *= 2.3; l.rocket -= dt; }
     if (anyFin) v *= 1.3;
     if (l.jump > 0) l.jump -= dt;
+    // インコースはほんの少し有利、横の馬とぶつかりそうな時は少し減速
+    v *= 1.03 - 0.05 * (l.d - R.IN) / (R.OUT - R.IN);
+    if (l.squeeze > 0) v *= 0.75;
 
     let np = l.p + v * dt;
-    for (const f of l.fences) { // 障害物
-      if (f.done || np < f.pos) continue;
-      f.done = true;
+    for (const rk of R.rockets) { // ロケット
+      if (rk.dead || Math.abs(l.d - rk.d) > 22 || l.p >= rk.p || np < rk.p) continue;
+      rk.dead = true;
+      l.rocket = 2.0; l.fall = 0; l.fallType = ''; l.slow = 0;
+      popup(l, '🚀ロケット発射!!', '#ffab40'); fx('spark', l.p, l.d);
+      if (R.t - R.lastBig > 1.5) cutin(l, 'ロケット!!', `${label(l)} がぶっ飛ぶ!`, 'chance');
+    }
+    for (const f of R.fences) { // 障害物
+      if (f.hit[l.idx] || Math.abs(l.d - f.d) > 15 || l.p >= f.pos || np < f.pos) continue;
+      f.hit[l.idx] = true;
       const r = Math.random();
-      if (l.star > 0 || r >= 0.3) { l.jump = 0.45; popup(l, 'ジャンプ!', '#fff59d'); continue; }
+      if (l.star > 0 || l.rocket > 0 || r >= 0.3) { l.jump = 0.45; popup(l, 'ジャンプ!', '#fff59d'); continue; }
       np = f.pos; l.boost = 0;
       if (r < 0.12) {   // 落馬
         l.fall = 2.2; l.fallType = 'jockey';
@@ -759,14 +828,16 @@ function step(dt) {
         popup(l, '引っかかった!💦', '#ffcdd2');
       }
     }
-    for (const c of l.carrots) { // にんじん
-      if (c.done || np < c.pos || l.fall > 0) continue;
+    for (const c of R.carrots) { // にんじん
+      if (c.done || Math.abs(l.d - c.d) > 16 || l.p >= c.pos || np < c.pos || l.fall > 0) continue;
       c.done = true; boost(l, 1.9, 1.7);
       popup(l, '🥕にんじんダッシュ!', '#ffcc80');
     }
-    for (const b of R.boxes) {   // アイテムボックス
-      if (l.p >= b.pos || np < b.pos || l.item || R.t - (b.taken[l.idx] ?? -9) < 2.5) continue;
-      b.taken[l.idx] = R.t;
+    for (const b of R.boxes) {   // アイテムボックス(一番近い箱を取る)
+      if (l.p >= b.pos || np < b.pos || l.item) continue;
+      const s = b.slots.reduce((a, x) => Math.abs(x.d - l.d) < Math.abs(a.d - l.d) ? x : a);
+      if (R.t - s.t < 2.5) continue;
+      s.t = R.t;
       const r = ord0.indexOf(l) / Math.max(1, n - 1);
       l.item = pickItem(r); l.itemT = rand(0.6, 2.2);
       popup(l, `❓→${ITEMS[l.item].e}${ITEMS[l.item].n}`, '#e1bee7');
@@ -793,6 +864,8 @@ function step(dt) {
     l.p = np;
   }
   R.bananas = R.bananas.filter(b => !b.dead && b.p > -0.5);
+  R.rockets = R.rockets.filter(r => !r.dead);
+  steer(dt);
 
   // 甲羅の移動・命中
   for (const s of R.shells) {
@@ -806,7 +879,7 @@ function step(dt) {
       s.p += Math.max(BASE * 5, (tg.p - s.p) * 1.6) * dt;
       s.d += (tg.d - s.d) * Math.min(1, dt * 3);
       if (s.p >= tg.p - 0.001) {
-        s.dead = true; hit(tg, 'boom', 2.0, '💥ドカーン!!');
+        s.dead = true; hit(tg, 'boom', 0.9, '💥ドカーン!!');
         fx('bigboom', tg.p, tg.d); flash('#ffffff');
       }
     }
@@ -862,6 +935,16 @@ function step(dt) {
     const cand = running.slice(Math.floor(running.length / 2)).filter(l => l.fall <= 0);
     const tg = cand[Math.floor(Math.random() * cand.length)];
     if (tg && !late) { boost(tg, 2.8, 1.75); cutin(tg, 'ラストスパート!', label(tg), 'chance'); popup(tg, '💨スパート!', '#80d8ff'); }
+  }
+  // ゴール前:順位の低い馬の目の前にロケットが出現
+  while (R.rocketAt.length && leaderP >= R.rocketAt[0] && running.length >= 2) {
+    R.rocketAt.shift();
+    const low = running.slice(Math.ceil(running.length / 2)).filter(l => l.p < 0.93);
+    const l = low[Math.floor(Math.random() * low.length)];
+    if (!l) break;
+    R.rockets.push({ p: Math.min(0.97, l.p + 0.03), d: l.d, t: R.t });
+    l.dTgt = l.d; l.steerT = R.t + 2; // ロケットに向かってまっすぐ
+    popup(l, '🚀ロケット出現!?', '#ffab40');
   }
   // 救済措置:終盤のランダムなタイミングで最後尾から先頭へ青甲羅
   if (!R.blueDone && !R.finished.length && running.length >= 2 && leaderP >= R.blueAt) {
@@ -929,7 +1012,7 @@ function updateStandings() {
   if (now - lastStand < 150) return;
   lastStand = now;
   const el = $('#standings'); if (!el || !R) return;
-  el.innerHTML = ordered().map((l, i) => `<li class="${l.rank ? 'fin' : ''}"><span class="ps">${l.rank ? l.rank + '着' : i + 1}</span><span class="dot" style="--c:${l.horse.color}"></span>${esc(l.name)}${l.fall > 0 ? (l.fallType === 'jockey' ? ' 💫' : l.fallType === 'boom' ? ' 💥' : l.fallType === 'spin' ? ' 🌀' : ' 💦') : l.star > 0 ? ' ⭐' : l.boost > 0 ? ' 🔥' : ''}${l.item && !l.rank ? ` <small>${ITEMS[l.item].e}</small>` : ''}</li>`).join('');
+  el.innerHTML = ordered().map((l, i) => `<li class="${l.rank ? 'fin' : ''}"><span class="ps">${l.rank ? l.rank + '着' : i + 1}</span><span class="dot" style="--c:${l.horse.color}"></span>${esc(l.name)}${l.fall > 0 ? (l.fallType === 'jockey' ? ' 💫' : l.fallType === 'boom' ? ' 💥' : l.fallType === 'spin' ? ' 🌀' : ' 💦') : l.rocket > 0 ? ' 🚀' : l.star > 0 ? ' ⭐' : l.boost > 0 ? ' 🔥' : ''}${l.item && !l.rank ? ` <small>${ITEMS[l.item].e}</small>` : ''}</li>`).join('');
 }
 
 const EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
@@ -962,21 +1045,30 @@ function drawRace(dt = 1 / 60) {
   c.save(); c.translate(g.cx, g.cy); c.rotate(g.rot);
   drawTrack(c, g, false);
   // 障害物・にんじん
-  R.lanes.forEach(l => {
-    l.fences.forEach(f => {
-      const q = lanePos(g, f.pos, l.d);
-      c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.globalAlpha = f.done ? 0.35 : 1;
-      c.fillStyle = '#fff'; c.fillRect(-2.5, -7, 5, 14);
-      c.fillStyle = '#e63946'; c.fillRect(-2.5, -7, 5, 3.5); c.fillRect(-2.5, 0, 5, 3.5);
-      c.restore();
-    });
-    l.carrots.forEach(cr => {
-      if (cr.done) return;
-      const q = lanePos(g, cr.pos, l.d);
-      c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
-      c.font = `16px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🥕', 0, 0);
-      c.restore();
-    });
+  R.fences.forEach(f => {
+    const q = lanePos(g, f.pos, f.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(q.a);
+    c.fillStyle = '#fff'; c.fillRect(-2.5, -9, 5, 18);
+    c.fillStyle = '#e63946'; c.fillRect(-2.5, -9, 5, 4.5); c.fillRect(-2.5, 0, 5, 4.5);
+    c.restore();
+  });
+  R.carrots.forEach(cr => {
+    if (cr.done) return;
+    const q = lanePos(g, cr.pos, cr.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    c.font = `16px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🥕', 0, 0);
+    c.restore();
+  });
+  // ロケット(光りながら浮いている)
+  R.rockets.forEach(rk => {
+    if (rk.dead) return;
+    const q = lanePos(g, rk.p, rk.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    const pul = 1 + Math.sin(R.t * 10) * 0.15;
+    c.fillStyle = 'rgba(255,140,0,.35)'; c.beginPath(); c.arc(0, -6, 16 * pul, 0, 7); c.fill();
+    c.font = `22px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('🚀', 0, -6 - Math.abs(Math.sin(R.t * 5)) * 5);
+    c.restore();
   });
   // ダッシュパネル(コース幅いっぱいの矢印)
   R.panels.forEach(pn => {
@@ -994,11 +1086,11 @@ function drawRace(dt = 1 / 60) {
   // アイテムボックス(レーンごと、取られると一定時間消える)
   c.textAlign = 'center'; c.textBaseline = 'middle';
   R.boxes.forEach(b => {
-    R.lanes.forEach(l => {
-      if (R.t - (b.taken[l.idx] ?? -9) < 2.5) return;
-      const q = lanePos(g, b.pos, l.d);
-      c.save(); c.translate(q.x, q.y); c.rotate(-g.rot + Math.sin(R.t * 3 + l.idx) * 0.35);
-      const hue = (R.t * 120 + l.idx * 40) % 360;
+    b.slots.forEach((s, k) => {
+      if (R.t - s.t < 2.5) return;
+      const q = lanePos(g, b.pos, s.d);
+      c.save(); c.translate(q.x, q.y); c.rotate(-g.rot + Math.sin(R.t * 3 + k) * 0.35);
+      const hue = (R.t * 120 + k * 40) % 360;
       c.fillStyle = `hsla(${hue},90%,60%,.92)`; c.strokeStyle = '#fff'; c.lineWidth = 2;
       c.beginPath(); c.roundRect ? c.roundRect(-8, -8, 16, 16, 4) : c.rect(-8, -8, 16, 16); c.fill(); c.stroke();
       c.fillStyle = '#fff'; c.font = '900 12px sans-serif'; c.fillText('?', 0, 1);
@@ -1050,10 +1142,19 @@ function drawRace(dt = 1 / 60) {
     }
     const boom = l.fall > 0 && l.fallType === 'boom';
     drawHorseOnTrack(c, g, q, l.horse, l.gait, {
-      scale: 1.3 + jk * 0.3, hop: jk * 12 + (boom ? Math.max(0, l.fall - 1.2) * 40 : 0), boost: (l.boost > 0 || l.star > 0) && l.fall <= 0, t: R.t, mem: l,
+      scale: 1.3 + jk * 0.3, hop: jk * 12 + (boom ? Math.sin(Math.min(1, (0.9 - l.fall) / 0.6) * Math.PI) * 26 : 0), boost: (l.boost > 0 || l.star > 0 || l.rocket > 0) && l.fall <= 0, t: R.t, mem: l,
       noJockey: fallen, wobble: l.fall > 0 && l.fallType === 'snag', idle: R.phase !== 'run' && R.phase !== 'entry',
       spin: l.fall > 0 && (l.fallType === 'spin' || boom) ? R.t * (boom ? 14 : 20) : 0,
     });
+    if (l.rocket > 0) { // ロケット噴射の炎
+      c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.scale(l.face || 1, 1);
+      const fl = 18 + Math.sin(R.t * 40) * 6;
+      const gr = c.createLinearGradient(-26, 0, -26 - fl * 2, 0);
+      gr.addColorStop(0, '#fff59d'); gr.addColorStop(0.4, '#ff9100'); gr.addColorStop(1, 'rgba(255,61,0,0)');
+      c.fillStyle = gr; c.beginPath(); c.moveTo(-24, -26); c.lineTo(-26 - fl * 2, -18); c.lineTo(-24, -10); c.fill();
+      c.font = `18px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🚀', -18, -18);
+      c.restore();
+    }
     if (boom) { c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.font = `22px ${EMOJI}`; c.globalAlpha = 0.85; c.fillText('💨', -14 + Math.sin(R.t * 9) * 4, 6); c.restore(); }
     if (fallen) { // ジョッキーがコロコロ転がる
       c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.scale(l.face || 1, 1);
