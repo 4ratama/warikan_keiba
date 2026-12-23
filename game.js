@@ -558,6 +558,8 @@ function renderRace() {
     }),
   };
   R.lanes.forEach(l => { l.dTgt = l.d; });
+  R.rig = { win: R.lanes.find(l => l.pid === RIG.win), lose: R.lanes.find(l => l.pid === RIG.lose) };
+  M.rigged = !!(R.rig.win || R.rig.lose);
   R.raf = requestAnimationFrame(raceLoop);
 }
 function stopRace() {
@@ -616,7 +618,7 @@ function boost(l, sec, mul) { if (l.boost > 0 && l.boostMul > mul) { l.boost = M
 function fx(kind, p, d) { if (!R.silent) R.fx.push({ kind, p, d, t0: R.t }); }
 /* 攻撃を受ける(スター中は無効) */
 function hit(l, kind, sec, text) {
-  if (l.rank) return;
+  if (l.rank || l === R.rig.win) return;
   if (l.star > 0) { popup(l, '⭐ガード!', '#fff59d'); return; }
   l.fall = Math.max(l.fall, sec); l.fallType = kind; l.boost = 0; l.jump = 0;
   popup(l, text, '#ff8a80');
@@ -799,6 +801,7 @@ function step(dt) {
     }
     // アイテムを使う
     if (l.item && l.fall <= 0 && (l.itemT -= dt) <= 0) useItem(l, ord0);
+    np = rigMove(l, np, dt);
     if (np >= 1) crossed.push({ l, at: t0 + (np > l.p ? (1 - l.p) / (np - l.p) : 1) * dt });
     l.p = np;
   }
@@ -942,6 +945,7 @@ function finishRace() {
   if (ranked.length !== R.lanes.length) return; // 全頭ゴールするまで確定しない
   M.ranking = ranked.map(l => ({ pid: l.pid, horse: l.horse.name, h: l.horse, no: l.no }));
   stopRace();
+  RIG.win = RIG.lose = null; // 仕込みは1レースだけ
   show('podium');
 }
 
@@ -1178,7 +1182,7 @@ function renderPodium() {
           <span class="t"><b>${esc(personName(r.pid))}</b><small>${r.no}番 ${esc(r.horse)}</small></span>
           ${i === n - 1 ? '<span class="tag">ビリ</span>' : ''}
         </li>`).join('')}</ol>
-      <div class="g-row"><button type="button" class="g-btn" data-act="toPay">💸 支払いを発表!</button></div>
+      <div class="g-row"><button type="button" class="g-btn" data-act="toPay">${M.rigged ? '📣 結果を発表!' : '💸 支払いを発表!'}</button></div>
     </div>`;
 }
 
@@ -1192,16 +1196,16 @@ function renderResultScreen() {
     <div class="res-hero">
       <h1 class="fire-title">${M.mode === 'full' ? '漢 誕生!!' : '結果発表'}</h1>
       ${M.mode === 'full' ? `<img src="${horseImage(loser.h, 260, 190)}" alt=""><br><div class="who">${esc(personName(loser.pid))} さん</div>
-        <span class="amt">${yen(total)} 全額おごり!</span>` : ''}
+        ${M.rigged ? '' : `<span class="amt">${yen(total)} 全額おごり!</span>`}` : ''}
     </div>
     <div class="panel">
       <div class="ranks">${M.ranking.map((r, i) => `
         <div class="rk ${i === n - 1 ? 'loser' : ''}"><span class="m">${medal(i)}</span><img src="${horseImage(r.h, 80, 58)}" alt="">
           <div><b>${esc(personName(r.pid))}</b><small>${r.no}番 ${esc(r.horse)}</small></div>
-          <div style="text-align:right"><span class="y">${yen(amts[i])}</span><br><small>${pcts[i]}%</small></div></div>`).join('')}</div>
-      <div class="g-row">
+          ${M.rigged ? '' : `<div style="text-align:right"><span class="y">${yen(amts[i])}</span><br><small>${pcts[i]}%</small></div>`}</div>`).join('')}</div>
+      ${M.rigged ? '' : `<div class="g-row">
         <button type="button" class="g-btn" data-act="apply">✅ 精算に反映</button>
-      </div>
+      </div>`}
       <div class="g-row" style="margin-top:10px">
         <button type="button" class="g-btn sub" data-act="again">🔁 もう1レース</button>
         <button type="button" class="g-btn sub" data-act="remake">🎨 馬を作り直す</button>
@@ -1249,6 +1253,7 @@ screenEl.addEventListener('click', e => {
     case 'again': M.gates = shuffle(M.order); show('race'); break;
     case 'remake': startCustom(); break;
     case 'apply':
+      if (M.rigged) break;
       state.otoko = { itemIds: [...M.itemIds], mode: M.mode, pcts: [...mPcts()], ranking: M.ranking.map(r => ({ pid: r.pid, horse: r.horse })) };
       closeGame(); setTab('list');
       break;

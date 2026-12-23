@@ -118,6 +118,7 @@ function settle(bal) {
    ========================================================= */
 let tab = state.people.length ? (state.items.length ? 'list' : 'pay') : 'members';
 function setTab(t) {
+  document.body.dataset.tab = t;
   tab = t;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + t; });
