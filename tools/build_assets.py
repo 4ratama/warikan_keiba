@@ -31,15 +31,15 @@ RIDER = np.array([(276,84),(360,84),(362,142),(346,172),(355,206),(346,222),(322
                   (292,312),(250,312),(244,262),(232,240),(218,218),(220,170),(246,124),(276,112)])
 BACK_Y = 222  # これより上は背景、下は馬体を塗り直す
 
-def rider_split(f):
-    area = np.zeros(f.shape[:2], np.uint8); cv2.fillPoly(area, [RIDER], 255)
+def rider_split(f, dy=0):
+    area = np.zeros(f.shape[:2], np.uint8); cv2.fillPoly(area, [RIDER + (0, dy)], 255)
     rider = f.copy(); rider[area == 0] = 0
     bare = f.copy()
     inside = (area > 0)
-    low = inside.copy(); low[:BACK_Y] = False
+    low = inside.copy(); low[:BACK_Y + dy] = False
     fixed = cv2.inpaint(f[..., :3], (inside * 255).astype(np.uint8), 9, cv2.INPAINT_TELEA)
     bare[..., :3][low] = fixed[low]
-    hi = inside.copy(); hi[BACK_Y:] = False
+    hi = inside.copy(); hi[BACK_Y + dy:] = False
     bare[..., 3][hi] = 0
     return bare, rider
 
@@ -52,7 +52,7 @@ out = ['/* tools/build_assets.py が生成。直接編集しない */', 'const S
 for path in sorted(glob.glob(f'{ROOT}/assets/horse/*_sheet.png')):
     name = os.path.basename(path)[:-len('_sheet.png')]
     fs = cells(cv2.imread(path, cv2.IMREAD_UNCHANGED))
-    split = [rider_split(f) for f in fs]
+    split = [rider_split(f, 14 if name.startswith('run_') else 0) for f in fs]
     bare = [b for b, _ in split]
     out.append(f"  '{name}': {{ img: '{url(join(fs))}', mask: '{url(join([masks(f) for f in fs]), '.png')}',")
     out.append(f"    bare: '{url(join(bare))}', bareMask: '{url(join([masks(f) for f in bare]), '.png')}' }},")
@@ -63,3 +63,7 @@ for path in sorted(glob.glob(f'{ROOT}/assets/acc/*.png')):
     out.append(f"  '{os.path.basename(path)[:-4]}': '{url(cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA))}',")
 out.append('};')
 open(f'{ROOT}/assets.js', 'w').write('\n'.join(out) + '\n')
+
+track = f'{ROOT}/assets/bg/track.jpg'
+if os.path.exists(track):
+    open(f'{ROOT}/assets.js', 'a').write(f"const TRACK_DATA = '{url(cv2.imread(track), q=82)}';\n")

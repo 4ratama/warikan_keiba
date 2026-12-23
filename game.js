@@ -96,61 +96,73 @@ function horseImage(h, w = 132, ht = 96) {
   return cv.toDataURL();
 }
 
-/* ---------------- コース(上から見た楕円) ---------------- */
+/* ---------------- コース(assets/bg/track.jpg を上から見た絵) ---------------- */
+/* 外側ダートの [外ラチx, y, 内ラチx, y](元画像756x1344の座標)。走る向きの順 */
+const TRACK_PTS = [
+  [650,480,552,480], [642,390,548,390], [625,300,530,320], [590,240,502,285], [540,195,465,260], [460,160,420,245],
+  [375,150,372,240], [290,158,325,247], [215,185,275,265], [165,230,240,295], [130,300,222,345], [118,390,215,400],
+  [105,500,205,500], [92,650,195,650], [80,800,188,800], [72,925,185,900], [85,1010,195,960], [130,1090,230,1025],
+  [210,1160,275,1070], [290,1195,325,1090], [378,1208,378,1098], [470,1195,432,1090], [550,1155,485,1070],
+  [625,1085,535,1022], [665,1010,562,965], [680,930,572,905], [675,800,567,800], [664,650,558,650],
+];
+const IMG_W = 600, IMG_H = Math.round(600 * 1344 / 756);
+/* なめらかにつないだ走行ライン。画像中心を原点とし、rot=90°で絵の向きになる座標 */
+const PATH = (() => {
+  const k = IMG_W / 756, n = TRACK_PTS.length, out = [];
+  const spline = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let i = 0; i < n; i++) {
+    const P = [-1, 0, 1, 2].map(j => TRACK_PTS[(i + j + n) % n]);
+    for (let j = 0; j < 8; j++) {
+      const v = [0, 1, 2, 3].map(m => spline(P[0][m], P[1][m], P[2][m], P[3][m], j / 8) * k);
+      out.push({ ox: v[1] - IMG_H / 2, oy: IMG_W / 2 - v[0], ix: v[3] - IMG_H / 2, iy: IMG_W / 2 - v[2] });
+    }
+  }
+  let len = 0;
+  out.forEach((q, i) => {
+    q.s = len;
+    const r = out[(i + 1) % out.length];
+    len += Math.hypot((r.ox + r.ix - q.ox - q.ix) / 2, (r.oy + r.iy - q.oy - q.iy) / 2);
+  });
+  out.len = len;
+  return out;
+})();
 function geom(portrait) {
-  const W = portrait ? 600 : 1000, H = portrait ? 1000 : 600;
+  const W = portrait ? IMG_W : IMG_H, H = portrait ? IMG_H : IMG_W;
   return { W, H, cx: W / 2, cy: H / 2, rot: portrait ? Math.PI / 2 : 0, S: 240, Rc: 180, TB: 112, F: 60 };
 }
-/* p=0(=1)がスタート兼ゴール。反時計回りに1周 */
+/* 走行ライン上の位置 p(0〜1)の外ラチ・内ラチ */
+function rails(p) {
+  const s = (p - Math.floor(p)) * PATH.len;
+  let lo = 0, hi = PATH.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PATH[m].s <= s) lo = m; else hi = m - 1; }
+  const a = PATH[lo], b = PATH[(lo + 1) % PATH.length];
+  const t = (s - a.s) / (((b.s || PATH.len) - a.s) || 1);
+  const mix = k => a[k] + (b[k] - a[k]) * t;
+  return { ox: mix('ox'), oy: mix('oy'), ix: mix('ix'), iy: mix('iy') };
+}
+/* p=0(=1)がスタート兼ゴール。d はコース中央からのずれ(+が外側) */
 function lanePos(g, p, d) {
-  const R = g.Rc + d, S = g.S, F = g.F;
-  const segs = [S - F, Math.PI * R, 2 * S, Math.PI * R, S + F];
-  let s = (p - Math.floor(p)) * segs.reduce((a, b) => a + b);
-  if (s < segs[0]) return { x: F + s, y: R, a: 0 };
-  s -= segs[0];
-  if (s < segs[1]) { const th = Math.PI / 2 - s / R; return { x: S + R * Math.cos(th), y: R * Math.sin(th), a: Math.atan2(-Math.cos(th), Math.sin(th)) }; }
-  s -= segs[1];
-  if (s < segs[2]) return { x: S - s, y: -R, a: Math.PI };
-  s -= segs[2];
-  if (s < segs[3]) { const th = -Math.PI / 2 - s / R; return { x: -S + R * Math.cos(th), y: R * Math.sin(th), a: Math.atan2(-Math.cos(th), Math.sin(th)) }; }
-  s -= segs[3];
-  return { x: -S + s, y: R, a: 0 };
+  const q = rails(p), u = 0.5 + d / g.TB;
+  const f = rails(p + 0.004), b = rails(p - 0.004);
+  return { x: q.ix + (q.ox - q.ix) * u, y: q.iy + (q.oy - q.iy) * u, a: Math.atan2(f.oy + f.iy - b.oy - b.iy, f.ox + f.ix - b.ox - b.ix) };
 }
 const toScreen = (g, x, y) => ({ x: g.cx + x * Math.cos(g.rot) - y * Math.sin(g.rot), y: g.cy + x * Math.sin(g.rot) + y * Math.cos(g.rot) });
-function stadium(c, g, R) {
-  c.beginPath(); c.moveTo(-g.S, R); c.lineTo(g.S, R);
-  c.arc(g.S, 0, R, Math.PI / 2, -Math.PI / 2, true);
-  c.lineTo(-g.S, -R);
-  c.arc(-g.S, 0, R, -Math.PI / 2, Math.PI / 2, true);
-  c.closePath();
-}
-/* 背景〜コースを描く(ローカル座標系に変換済みの状態で呼ぶ) */
-function drawTrack(c, g, big) {
-  const Ro = g.Rc + g.TB / 2, Ri = g.Rc - g.TB / 2;
-  if (big) { // 外側の芝・スタンド(タイトル背景用に広め)
-    c.fillStyle = '#9edc78'; c.fillRect(-2000, -2000, 4000, 4000);
-    c.fillStyle = '#93d36c'; for (let x = -2000; x < 2000; x += 70) c.fillRect(x, -2000, 35, 4000);
-    c.fillStyle = '#c9ccd6'; c.fillRect(-g.S - 60, Ro + 70, 2 * g.S + 120, 70);
-    c.fillStyle = '#8c90a3'; for (let x = -g.S - 50; x < g.S + 60; x += 22) c.fillRect(x, Ro + 80, 14, 50);
-    c.fillStyle = '#e63946'; c.fillRect(-g.S - 60, Ro + 62, 2 * g.S + 120, 10);
-  }
-  stadium(c, g, Ro + 10); c.fillStyle = '#ffffff'; c.fill();
-  stadium(c, g, Ro + 6); c.fillStyle = '#e9c891'; c.fill();
-  stadium(c, g, Ro); c.fillStyle = '#4fae46'; c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 12;
-  for (let k = 1; k < 4; k++) { stadium(c, g, Ri + (Ro - Ri) * k / 4); c.stroke(); }
-  stadium(c, g, Ri); c.fillStyle = '#ffffff'; c.fill();
-  stadium(c, g, Ri - 4); c.fillStyle = '#7ccc5c'; c.fill();
-  c.fillStyle = '#5dbbe8'; c.beginPath(); c.ellipse(-g.S * 0.45, 0, 70, 38, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(-g.S * 0.45 - 14, -10, 34, 10, 0, 0, Math.PI * 2); c.fill();
+/* コース全体を描く(ローカル座標系に変換済みの状態で呼ぶ) */
+function drawTrack(c) {
+  c.save();
+  c.rotate(-Math.PI / 2);
+  if (TRACK.complete && TRACK.naturalWidth) c.drawImage(TRACK, -IMG_W / 2, -IMG_H / 2, IMG_W, IMG_H);
+  c.restore();
   // ゴール(チェッカー)
-  const sq = 8;
-  for (let y = Ri, k = 0; y < Ro; y += sq, k++) {
-    c.fillStyle = k % 2 ? INK : '#fff'; c.fillRect(g.F - sq, y, sq, Math.min(sq, Ro - y));
-    c.fillStyle = k % 2 ? '#fff' : INK; c.fillRect(g.F, y, sq, Math.min(sq, Ro - y));
+  const q = rails(0), n = 12;
+  c.lineWidth = 7;
+  for (let i = 0; i < n; i++) {
+    c.strokeStyle = i % 2 ? INK : '#fff';
+    c.beginPath();
+    c.moveTo(q.ix + (q.ox - q.ix) * i / n, q.iy + (q.oy - q.iy) * i / n);
+    c.lineTo(q.ix + (q.ox - q.ix) * (i + 1) / n, q.iy + (q.oy - q.iy) * (i + 1) / n);
+    c.stroke();
   }
-  c.fillStyle = '#e63946'; c.fillRect(g.F - 3, Ro + 4, 6, 26);
-  c.beginPath(); c.arc(g.F, Ro + 32, 9, 0, Math.PI * 2); c.fill();
 }
 /* コース上の馬を描く */
 function drawHorseOnTrack(c, g, q, h, gait, o = {}) {
@@ -241,10 +253,10 @@ function bgTick(ts) {
   const dt = Math.min(0.05, (ts - BG.last) / 1000); BG.last = ts; BG.t += dt;
   const c = bgCv.getContext('2d'), cw = bgCv.width, ch = bgCv.height;
   const g = geom(ch > cw);
-  const k = Math.min(cw / g.W, ch / g.H) * 1.02; // コース全体が一望できる倍率
+  const k = Math.max(cw / g.W, ch / g.H); // 余白が出ないように画面を覆う
   c.setTransform(k, 0, 0, k, cw / 2 - g.W / 2 * k, ch / 2 - g.H / 2 * k);
   c.save(); c.translate(g.cx, g.cy); c.rotate(g.rot);
-  drawTrack(c, g, true);
+  drawTrack(c);
   BG.horses.forEach(o => {
     // ランダムに速度変化・回転・ジャンプ(ふざけた動き)
     if (Math.random() < dt * 0.6) o.v = rand(0.03, 0.11) * Math.sign(o.v || 1);
@@ -513,7 +525,7 @@ function renderRace() {
   const n = M.gates.length;
   const inner = -RG.TB / 2 + 14, outer = RG.TB / 2 - 14;
   R = {
-    ctx: cv.getContext('2d'), k: scale * dpr, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
+    ctx: cv.getContext('2d'), mapCtx: Object.assign(document.createElement('canvas'), { width: cv.width >> 1, height: cv.height >> 1 }).getContext('2d'), k: scale * dpr, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
     done: false, finished: [], popups: [], leader: null, lastBig: -99, slowT: 0, gateT: 0,
     ev1: rand(9, 13), ev2: rand(17, 21), ev1Done: false, ev2Done: false, raf: 0, timers: [], silent: false, endTimer: null,
     // アイテム関連
@@ -904,7 +916,7 @@ function raceLoop(ts) {
   } else {
     R.lanes.forEach(l => { if (l.p < 1.06) l.p += BASE * 0.5 * dt; l.gait += dt * 8; });
   }
-  drawRace(dt);
+  drawRace();
   updateStandings();
   if (R.done && !R.endTimer) { R.endTimer = setTimeout(finishRace, 2600); R.timers.push(R.endTimer); }
   if (R) R.raf = requestAnimationFrame(raceLoop);
@@ -936,34 +948,14 @@ function updateStandings() {
 }
 
 const EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-/* カメラ:全頭が画面に収まる範囲でズームして追いかける */
-function updateCamera(dt) {
-  const g = RG;
-  const pts = R.lanes.map(l => { const q = lanePos(g, Math.min(l.p, 1.03), l.d); return toScreen(g, q.x, q.y); });
-  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const zMax = g.rot ? 2.3 : 1.7;
-  let zt = clamp(Math.min(g.W / (maxX - minX + 240), g.H / (maxY - minY + 260)), 1, zMax);
-  if (R.done) zt = 1;
-  let tx = (minX + maxX) / 2, ty = (minY + maxY) / 2 - 10;
-  if (!R.cam) R.cam = { z: zt, x: tx, y: ty };
-  const k = Math.min(1, dt * 2.5);
-  R.cam.z += (zt - R.cam.z) * k;
-  const hw = g.W / 2 / R.cam.z, hh = g.H / 2 / R.cam.z;
-  tx = clamp(tx, hw, g.W - hw); ty = clamp(ty, hh, g.H - hh);
-  R.cam.x += (tx - R.cam.x) * k; R.cam.y += (ty - R.cam.y) * k;
-  R.cam.x = clamp(R.cam.x, hw, g.W - hw); R.cam.y = clamp(R.cam.y, hh, g.H - hh);
-}
-function drawRace(dt = 1 / 60) {
-  const c = R.ctx, g = RG;
-  updateCamera(dt);
-  c.setTransform(R.k, 0, 0, R.k, 0, 0);
-  c.translate(g.W / 2, g.H / 2); c.scale(R.cam.z, R.cam.z); c.translate(-R.cam.x, -R.cam.y);
-  c.fillStyle = '#9edc78'; c.fillRect(-g.W, -g.H, g.W * 3, g.H * 3);
+function drawMap() {
+  const c = R.mapCtx, g = RG;
+  c.setTransform(R.k / 2, 0, 0, R.k / 2, 0, 0);
+    c.fillStyle = '#9edc78'; c.fillRect(-g.W, -g.H, g.W * 3, g.H * 3);
   c.fillStyle = '#93d36c';
   for (let x = 0; x < Math.max(g.W, g.H); x += 60) g.rot ? c.fillRect(0, x, g.W, 30) : c.fillRect(x, 0, 30, g.H);
   c.save(); c.translate(g.cx, g.cy); c.rotate(g.rot);
-  drawTrack(c, g, false);
+  drawTrack(c);
   // 障害物・にんじん
   R.fences.forEach(f => {
     const q = lanePos(g, f.pos, f.d);
@@ -1039,7 +1031,8 @@ function drawRace(dt = 1 / 60) {
     const a = R.phase === 'run' ? 1 - R.gateT / 0.6 : 1;
     c.save(); c.globalAlpha = a;
     const q0 = lanePos(g, -0.001, 0);
-    c.translate(q0.x + 6, q0.y - (R.phase === 'run' ? R.gateT * 60 : 0));
+    c.translate(q0.x, q0.y - (R.phase === 'run' ? R.gateT * 60 : 0));
+    c.rotate(q0.a);
     c.fillStyle = '#3a3e52'; c.fillRect(-7, -g.TB / 2 - 10, 16, g.TB + 20);
     c.fillStyle = '#ffd60a'; c.fillRect(-4, -g.TB / 2 - 6, 10, g.TB + 12);
     c.fillStyle = '#3a3e52';
@@ -1151,20 +1144,6 @@ function drawRace(dt = 1 / 60) {
   c.font = '800 14px sans-serif'; c.fillText('OTOKOGI CUP · 1周', cp.x, cp.y + 26);
   const gp = toScreen(g, g.F + 4, g.Rc - g.TB / 2 - 20);
   c.font = '900 15px sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText('GOAL', gp.x, gp.y); c.fillStyle = '#fff'; c.fillText('GOAL', gp.x, gp.y);
-  R.popups.forEach(p => {
-    const k = (R.t - p.t0) / 1.4;
-    const q = lanePos(g, p.l.p, p.l.d), s = toScreen(g, q.x, q.y);
-    c.globalAlpha = 1 - k;
-    c.font = '900 17px sans-serif'; c.lineWidth = 4; c.strokeStyle = INK;
-    c.strokeText(p.text, s.x, s.y - 58 - k * 18); c.fillStyle = p.color; c.fillText(p.text, s.x, s.y - 58 - k * 18);
-    c.globalAlpha = 1;
-  });
-  // 画面に固定する文字
-  c.setTransform(R.k, 0, 0, R.k, 0, 0);
-  if (R.phase === 'entry') {
-    c.font = '900 30px sans-serif'; c.lineWidth = 6; c.strokeStyle = INK; c.fillStyle = '#ffd60a'; c.textAlign = 'center';
-    c.strokeText('各馬ゲートイン…', g.W / 2, g.H * 0.12); c.fillText('各馬ゲートイン…', g.W / 2, g.H * 0.12);
-  }
 }
 
 /* ---------------- 5. レース結果(1着を大きく表示) ---------------- */

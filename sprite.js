@@ -18,6 +18,10 @@ const ACC_POS = {
   kabuto: [[444, 156, 130, 12], [456, 156, 130, 12], [416, 152, 130, 0], [472, 172, 130, 18]],
 };
 
+/* 走りのコマは頭の位置が違うので、待機1コマ目からのずれを足す */
+const ACC_RUN_SHIFT = [[1, 35], [-1, 30], [-29, 25], [-29, 20]];
+const TRACK = loadImg(TRACK_DATA);
+
 const spriteCache = new Map();
 /* 陰影を残して塗り替える */
 function recolor(data, mask, targets, pattern) {
@@ -56,7 +60,7 @@ function spriteFrame(h, sheetKey, frame, size, bare) {
   const pattern = h.pattern === 'solid' ? null : patternTile(h.color, h.pattern).getContext('2d').getImageData(0, 0, 12, 12).data;
   recolor(data, mc.getImageData(0, 0, size, size), [null, hexRgb(h.color), hexRgb(h.maneColor), hexRgb(h.jacket), hexRgb(h.band), hexRgb(h.hair)], pattern);
   c.putImageData(data, 0, 0);
-  if (spriteCache.size > 160) spriteCache.delete(spriteCache.keys().next().value);
+  if (spriteCache.size > 220) spriteCache.delete(spriteCache.keys().next().value);
   spriteCache.set(key, cv);
   return cv;
 }
@@ -85,7 +89,8 @@ function drawSprite(c, h, gait, o = {}) {
   c.drawImage(img, 0, 0, C_SIZE, C_SIZE);
   const acc = ACCS[h.head], pos = ACC_POS[h.head];
   if (acc && pos && acc.complete && acc.naturalWidth) {
-    const [x, y, w, deg] = pos[frame];
+    let [x, y, w, deg] = pos[run ? 0 : frame];
+    if (run) { x += ACC_RUN_SHIFT[frame][0]; y += ACC_RUN_SHIFT[frame][1]; }
     c.translate(x, y); c.rotate(deg * Math.PI / 180);
     const hh = w * acc.naturalHeight / acc.naturalWidth;
     c.drawImage(acc, -w / 2, -hh / 2, w, hh);
