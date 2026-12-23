@@ -599,7 +599,7 @@ function renderRace() {
     // アイテム関連
     boxes: [0.2, 0.45, 0.68].map(pos => ({ pos: pos + rand(-0.03, 0.03), taken: {} })),
     panels: [rand(0.3, 0.4), rand(0.55, 0.62), rand(0.78, 0.86)].map(pos => ({ pos })),
-    bananas: [], shells: [], fx: [], blueAt: rand(0.62, 0.88), blueDone: false,
+    bananas: [], throws: [], shells: [], fx: [], blueAt: rand(0.62, 0.88), blueDone: false,
     lanes: M.gates.map((pid, i) => {
       const h = M.entries[pid];
       return {
@@ -675,6 +675,15 @@ function hit(l, kind, sec, text) {
   l.fall = Math.max(l.fall, sec); l.fallType = kind; l.boost = 0; l.jump = 0;
   popup(l, text, '#ff8a80');
 }
+/* バナナを対抗馬(すぐ前の馬。自分が先頭なら2番手)の目の前に投げる */
+function throwBanana(l, ord) {
+  const rivals = ord.filter(o => !o.rank && o !== l);
+  if (!rivals.length) return;
+  const ahead = rivals.filter(o => o.p > l.p).sort((a, b) => a.p - b.p)[0];
+  const target = ahead || rivals[0];
+  R.throws.push({ from: l, target, p0: l.p, d0: l.d, t0: R.t, dur: 0.75 });
+  popup(l, `🍌${target.name}の前へポイッ!`, '#fff59d');
+}
 function useItem(l, ord) {
   const it = l.item; l.item = null;
   switch (it) {
@@ -684,12 +693,10 @@ function useItem(l, ord) {
       l.star = 4.5; popup(l, '⭐スター!!', '#fff59d');
       if (R.t - R.lastBig > 2.5) cutin(l, 'スター!!', `無敵モード ${label(l)}`, 'star');
       break;
-    case 'banana':
-      R.bananas.push({ p: l.p - 0.008, d: l.d, owner: l, t: R.t });
-      popup(l, '🍌ポイッ', '#fff59d'); break;
+    case 'banana': throwBanana(l, ord); break;
     case 'red': {
       const ahead = ord.filter(o => !o.rank && o.p > l.p).sort((a, b) => a.p - b.p)[0];
-      if (!ahead) { R.bananas.push({ p: l.p - 0.008, d: l.d, owner: l, t: R.t }); popup(l, '🔴後ろに置いた!', '#ff8a80'); break; }
+      if (!ahead) { throwBanana(l, ord); break; } // 先頭で撃つ相手がいない時はバナナを投げる
       R.shells.push({ kind: 'red', p: l.p, d: l.d, from: l, target: ahead, t0: R.t });
       popup(l, '🔴赤甲羅!', '#ff8a80'); break;
     }
@@ -805,6 +812,20 @@ function step(dt) {
     }
   }
   R.shells = R.shells.filter(s => !s.dead);
+  // 投げたバナナ:対抗馬の少し前に着地(着地点は相手の現在位置に合わせて追従)
+  for (const th of R.throws) {
+    const k = (R.t - th.t0) / th.dur;
+    const tg = th.target;
+    th.landP = tg.p + 0.016; th.landD = tg.d;
+    th.p = th.p0 + (th.landP - th.p0) * Math.min(1, k);
+    th.d = th.d0 + (th.landD - th.d0) * Math.min(1, k);
+    th.h = Math.sin(Math.min(1, k) * Math.PI) * 46;
+    if (k >= 1) {
+      th.dead = true;
+      if (!tg.rank && th.landP < 1) R.bananas.push({ p: th.landP, d: th.landD, owner: th.from, t: R.t });
+    }
+  }
+  R.throws = R.throws.filter(th => !th.dead);
   R.fx = R.fx.filter(f => R.t - f.t0 < 1);
 
   // 着順:ゴールラインを越えた正確な時刻順に確定
@@ -983,6 +1004,16 @@ function drawRace(dt = 1 / 60) {
       c.fillStyle = '#fff'; c.font = '900 12px sans-serif'; c.fillText('?', 0, 1);
       c.restore();
     });
+  });
+  // 投げられて飛んでいるバナナ(回転しながら放物線)
+  R.throws.forEach(th => {
+    if (th.p === undefined) return;
+    const q = lanePos(g, th.p, th.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 4, 7, 3, 0, 0, 7); c.fill(); // 影
+    c.translate(0, -th.h); c.rotate(R.t * 14);
+    c.font = `19px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🍌', 0, 0);
+    c.restore();
   });
   // バナナ
   R.bananas.forEach(b => {
