@@ -17,9 +17,22 @@ button{cursor:pointer}
 .tabs{display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:var(--shadow);gap:2px}
 .tab{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-weight:800;font-size:.88rem;color:var(--sub);white-space:nowrap;transition:background .2s,color .2s}
 .tab.on{background:var(--pink);color:#fff;box-shadow:0 3px 8px rgba(255,90,121,.35)}
-.otoko-btn{position:absolute;right:12px;border:0;border-radius:999px;padding:8px 14px;font-weight:900;color:#fff;
-  background:linear-gradient(135deg,#ff3d3d,#ff9a3c);box-shadow:0 3px 0 #c22a2a,0 6px 14px rgba(255,61,61,.3)}
-.otoko-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #c22a2a}
+/* 燃える漢気ボタン */
+.otoko-btn{position:absolute;right:12px;border:2px solid #ffd60a;border-radius:999px;padding:7px 15px;color:#fff;isolation:isolate;cursor:pointer;
+  font-family:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;font-size:1.05rem;line-height:1.2;
+  background:linear-gradient(0deg,#ffb300 0%,#ff3d00 38%,#b00000 75%,#3d0000 100%);background-size:100% 190%;
+  animation:obBurn .7s ease-in-out infinite alternate}
+.otoko-btn:active{transform:translateY(2px)}
+.otoko-btn .ob-t{position:relative;text-shadow:0 0 4px #000,1px 2px 0 #5a0000,0 -3px 8px #ffd60a}
+.flames-btn{position:absolute;left:0;top:-15px;width:100%;height:28px;z-index:-1;pointer-events:none;overflow:visible}
+.flames-btn path{transform-origin:50% 100%;transform-box:fill-box;animation:obFlame .42s ease-in-out infinite alternate}
+.flames-btn .f1{fill:#e60000}
+.flames-btn .f2{fill:#ff7a00;animation-delay:-.2s;animation-duration:.33s}
+.flames-btn .f3{fill:#ffe13d;animation-delay:-.35s;animation-duration:.27s}
+@keyframes obFlame{from{transform:scale(1.04,.8) skewX(5deg)}to{transform:scale(.96,1.18) skewX(-5deg)}}
+@keyframes obBurn{from{background-position:0 100%;box-shadow:0 0 8px 2px rgba(255,111,0,.75),0 0 18px 4px rgba(255,23,68,.4)}
+  to{background-position:0 55%;box-shadow:0 0 14px 4px rgba(255,170,0,.9),0 0 28px 8px rgba(255,23,68,.5)}}
+@media (prefers-reduced-motion:reduce){.otoko-btn,.flames-btn path{animation:none}}
 
 main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-inset-bottom))}
 .view{animation:fade .25s ease-out}
@@ -144,9 +157,9 @@ main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-in
 @media (max-width:560px){
   .top{justify-content:flex-start}
   .tab{padding:7px 9px;font-size:.78rem}
-  .otoko-btn{padding:7px 11px;font-size:.85rem}
+  .otoko-btn{padding:6px 12px;font-size:.95rem}
 }
-@media (max-width:350px){ .otoko-btn span{display:none} }
+@media (max-width:350px){ .otoko-btn{padding:6px 8px;font-size:.85rem;right:6px} }
 
 /* 支払い画面の左下の歯車 */
 .gear,.gear-menu{position:fixed;left:12px;z-index:50;display:none}

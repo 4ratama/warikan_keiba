@@ -185,7 +185,7 @@ function itemSub(it) {
   if (it.done) return '<span class="done-tag">✓ 割り勘済み</span>';
   const isOt = state.otoko && state.otoko.itemIds.includes(it.id);
   const n = it.targets.length;
-  return `${esc(personName(it.payer))}が立替 ・ ${isOt ? '<span class="otoko-tag">🔥男気</span>' : n ? `${n}人で割り勘` : '<span class="warn">対象なし</span>'}`;
+  return `${esc(personName(it.payer))}が立替 ・ ${isOt ? '<span class="otoko-tag">🔥漢気</span>' : n ? `${n}人で割り勘` : '<span class="warn">対象なし</span>'}`;
 }
 const perText = it => (it.targets.length ? yen(amountOf(it) / it.targets.length) : '—');
 function itemView(it) {
@@ -409,7 +409,7 @@ $('#memberTotals').addEventListener('click', e => {
 });
 document.addEventListener('click', e => { if (e.target.id === 'clearOtoko') { state.otoko = null; renderAll(); } });
 $('#resetAll').addEventListener('click', () => {
-  if (!confirm('メンバー・支払い・男気結果をすべて消去しますか?')) return;
+  if (!confirm('メンバー・支払い・漢気結果をすべて消去しますか?')) return;
   state = { people: [], items: [], otoko: null, horses: {} };
   draft = { name: '', payer: '', amount: '', targets: null };
   setTab('members');
