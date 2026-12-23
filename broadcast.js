@@ -22,7 +22,8 @@ const TV_W = 600, TV_H = 660; // 中継画面の大きさ(内部座標)
 const RUN_SPEED = 1.6; // 背景の流れる速さ(画面幅の何倍/秒)。大きいほど疾走感が出る
 function drawRace() {
   drawMap();
-  const c = R.tvCtx, W = TV_W, H = TV_H;
+  const c = R.tvCtx, W = TV_W, H = R.tvH;
+  const U = Math.min(W * 0.0064, H * 0.0068); // 馬の大きさ(中継画面が低いときは小さく)
   const horizon = H * 0.42;
 
   // カメラ:先頭集団を追う。離れたら引く
@@ -40,7 +41,7 @@ function drawRace() {
   const sx = p => W * 0.72 + (p - camX) * pp;
   const depth = d => clamp((d - R.IN) / ((R.OUT - R.IN) || 1), 0, 1); // 0=奥 1=手前
   const sy = d => H * 0.56 + depth(d) * H * 0.32;
-  const unit = d => (W * 0.0064) * (0.82 + depth(d) * 0.3) * R.tv.z;
+  const unit = d => U * (0.82 + depth(d) * 0.3) * R.tv.z;
   // 背景は実際の進み具合より速く流して、疾走感を出す
   if (R.tv.dist === undefined) { R.tv.dist = 0; R.tv.t = R.t; }
   const moving = R.phase === 'run' && !R.done;
@@ -103,7 +104,10 @@ function drawRace() {
     const running = R.phase === 'run' || R.phase === 'entry';
     const fallen = l.fall > 0 && l.fallType === 'jockey';
     const hop = l.jump > 0 ? Math.sin((1 - l.jump / 0.45) * Math.PI) * 10 * u : 0;
-    c.fillStyle = 'rgba(30,15,5,.35)'; c.beginPath(); c.ellipse(x, y, 22 * u, 3.5 * u, 0, 0, 7); c.fill();
+    const air = airOf(l), lift = air ? air.h * H * (l.fallType === 'tornado' ? 0.24 : 0.34) : 0;
+    c.fillStyle = 'rgba(30,15,5,.35)'; c.beginPath(); c.ellipse(x, y, 22 * u * (air ? 0.6 : 1), 3.5 * u, 0, 0, 7); c.fill();
+    if (l.rage > 0) { c.save(); c.translate(x, y); drawRage(c, u); c.restore(); }
+    if (air) x += air.sway * u;
     if (running && l.fall <= 0) for (let k = 0; k < 4; k++) { // 土煙
       const ph = (R.t * 2.6 + k / 4 + l.idx * 0.13) % 1;
       c.fillStyle = `rgba(226,196,150,${0.75 * (1 - ph)})`; c.strokeStyle = `rgba(60,35,15,${0.5 * (1 - ph)})`; c.lineWidth = 1.5;
@@ -114,13 +118,13 @@ function drawRace() {
       for (let k = 0; k < 4; k++) { const o = (R.t * 500 + k * 37) % 60; c.beginPath(); c.moveTo(x - 26 * u - o, y - (6 + k * 8) * u); c.lineTo(x - 26 * u - o - 14 * u, y - (6 + k * 8) * u); c.stroke(); }
     }
     c.save();
-    c.translate(x, y - 16 * u - hop); c.scale(u, u);
-    if (l.fall > 0) c.rotate(l.fallType === 'spin' || l.fallType === 'boom' ? R.t * 10 : Math.sin(R.t * 30) * 0.1);
+    c.translate(x, y - 16 * u - hop - lift); c.scale(u * (air ? air.size : 1), u * (air ? air.size : 1));
+    if (air) c.rotate(air.rot); else if (l.fall > 0) c.rotate(l.fallType === 'spin' || l.fallType === 'boom' ? R.t * 10 : Math.sin(R.t * 30) * 0.1);
     drawHorse(c, l.horse, l.gait, { noJockey: fallen, idle: !running, size: 360 });
     c.restore();
     if (fallen) { c.save(); c.translate(x - (20 + (2.2 - l.fall) * 14) * u, y - 8 * u); c.scale(u, u); c.rotate(R.t * 9); drawRider(c, withDefaults(l.horse)); c.restore(); }
     // 番号と名前
-    const ty = y - 46 * u - hop;
+    const ty = Math.max(16, y - 46 * u - hop - lift);
     c.fillStyle = l.horse.color; c.strokeStyle = INK; c.lineWidth = 2;
     c.beginPath(); c.arc(x - 3 * u, ty, 14, 0, 7); c.fill(); c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '15px "Reggae One", sans-serif'; c.fillStyle = contrast(l.horse.color); c.fillText(l.no, x - 3 * u, ty + 1);
@@ -128,6 +132,7 @@ function drawRace() {
     const tag = (l.rank ? `${l.rank}着 ` : '') + l.name + (l.item && !l.rank ? ' ' + ITEMS[l.item].e : '');
     c.strokeText(tag, x - 3 * u + 18, ty + 1); c.fillText(tag, x - 3 * u + 18, ty + 1);
   }));
+  if (R.twister) put(R.twister.p, R.twister.d, (x, y, u) => { c.save(); c.translate(x, y); drawTwister(c, u * 0.95); c.restore(); });
   items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
   rail(H * 0.95, 1.6);
   if (moving) { // 画面を横切るスピード線
@@ -146,7 +151,7 @@ function drawRace() {
     for (let k = 0; k < 4; k++) {
       const shake = Math.sin(R.t * 34 + k * 2) * 3;
       c.save(); c.translate(W * (0.07 + k * 0.085) + shake, H * (0.87 - k * 0.028) - shake); c.rotate(-0.28);
-      c.font = `${34 + k * 7}px "Reggae One", sans-serif`; c.lineWidth = 9; c.strokeStyle = INK; c.fillStyle = goalClose ? '#ffd60a' : '#fff';
+      c.font = `${Math.round((34 + k * 7) * Math.min(1, H / 450))}px "Reggae One", sans-serif`; c.lineWidth = 9; c.strokeStyle = INK; c.fillStyle = goalClose ? '#ffd60a' : '#fff';
       c.strokeText('ド', 0, 0); c.fillText('ド', 0, 0); c.restore();
     }
     c.restore();
@@ -163,21 +168,31 @@ function drawRace() {
 
   // 中継テロップ
   const top = ord[0];
+  c.save(); if (H < 480) c.scale(0.85, 0.85);
   c.fillStyle = 'rgba(20,16,40,.88)'; c.fillRect(10, 10, W * 0.62, 62);
   c.fillStyle = '#d62828'; c.fillRect(10, 10, 10, 62);
   c.textAlign = 'left'; c.textBaseline = 'middle';
   c.fillStyle = '#ffd166'; c.font = '18px "Reggae One", sans-serif';
   c.fillText(goalClose ? '最後の直線!!' : `残り ${Math.max(0, Math.round((1 - lead) * 100))}%`, 30, 28);
   c.fillStyle = '#fff'; c.font = '22px "Reggae One", sans-serif'; c.fillText(`先頭 ${top.no}番 ${top.horse.name}`, 30, 54, W * 0.62 - 30);
+  c.restore();
   if (R.phase === 'entry') {
     c.font = '34px "Reggae One", sans-serif'; c.lineWidth = 7; c.strokeStyle = INK; c.fillStyle = '#ffd60a'; c.textAlign = 'center';
     c.strokeText('各馬ゲートイン…', W / 2, H * 0.38); c.fillText('各馬ゲートイン…', W / 2, H * 0.38);
   }
   composite();
 }
-/* サーキットを全面に描き、その中央に中継画面を重ねる */
+/* 縦画面: 上に中継画面、下にサーキット。それ以外: 全面サーキットの中央に中継画面 */
 function composite() {
   const c = R.ctx, cw = c.canvas.width, ch = c.canvas.height, map = R.mapCtx.canvas, tv = R.tvCtx.canvas;
+  if (R.split) {
+    const y = R.tvTop + tv.height; // ここから下がサーキット
+    c.drawImage(map, (cw - map.width) / 2, y + (ch - y - map.height) / 2);
+    c.fillStyle = '#16121c'; c.fillRect(0, 0, cw, y);
+    c.drawImage(tv, 0, R.tvTop);
+    c.fillStyle = '#ffd60a'; c.fillRect(0, y - 2, cw, 5);
+    return;
+  }
   c.drawImage(map, (cw - map.width) / 2, (ch - map.height) / 2);
   const x = Math.round((cw - tv.width) / 2), y = Math.round((ch - tv.height) / 2);
   c.save();

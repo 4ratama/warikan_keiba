@@ -523,16 +523,24 @@ function renderRace() {
   const cv = $('#raceCanvas');
   cv.style.width = aw + 'px'; cv.style.height = ah + 'px';
   cv.width = Math.round(aw * dpr); cv.height = Math.round(ah * dpr);
-  // サーキットは画面を覆う倍率、中継画面は中央に収まる大きさ
-  const cover = Math.max(aw / RG.W, ah / RG.H);
-  const tvW = Math.floor(Math.min(aw * 0.96, ah * 0.62 * TV_W / TV_H)), tvH = Math.round(tvW * TV_H / TV_W);
+  // スマホ(縦画面)は上1/4が中継画面、下3/4がサーキット。それ以外は全面サーキットの中央に中継画面
+  const split = ah > aw && aw <= 600;
+  const raceTop = $('.race-top');
+  const inset = split ? Math.max(0, (parseFloat(getComputedStyle(raceTop).top) || 8) - 8) : 0; // ノッチの分
+  const tvW = split ? aw : Math.floor(Math.min(aw * 0.96, ah * 0.62 * TV_W / TV_H));
+  const tvH = split ? Math.round(ah / 4) : Math.round(tvW * TV_H / TV_W);
+  const mapH = split ? ah - inset - tvH : ah;
+  if (split) raceTop.style.top = `${inset + tvH + 8}px`; // 見出しは中継画面の下へ
+  // サーキットは表示する範囲を覆う倍率
+  const cover = Math.max(aw / RG.W, mapH / RG.H);
   const layer = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }).getContext('2d');
   const n = M.gates.length;
   const inner = -RG.TB / 2 + 14, outer = RG.TB / 2 - 14;
   R = {
     ctx: cv.getContext('2d'),
     mapCtx: layer(RG.W * cover * dpr, RG.H * cover * dpr), mk: cover * dpr,
-    tvCtx: layer(tvW * dpr, tvH * dpr), tk: tvW * dpr / TV_W, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
+    tvCtx: layer(tvW * dpr, tvH * dpr), tk: tvW * dpr / TV_W, tvH: split ? TV_W * tvH / tvW : TV_H,
+    split, tvTop: Math.round(inset * dpr), t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
     done: false, finished: [], popups: [], leader: null, lastBig: -99, slowT: 0, gateT: 0,
     ev1: rand(9, 13), ev2: rand(17, 21), ev1Done: false, ev2Done: false, raf: 0, timers: [], silent: false, endTimer: null,
     // アイテム関連
@@ -733,13 +741,15 @@ function step(dt) {
     if (l.star > 0) { v *= 1.5; l.star -= dt; }
     if (l.fall > 0) {
       // 青甲羅は「吹っ飛んでよろける」程度(完全には止まらない)
-      v = l.fallType === 'spin' ? v * 0.15 : l.fallType === 'boom' ? v * 0.35 : 0; l.fall -= dt;
+      const flying = isAir(l);
+      v = l.fallType === 'spin' ? v * 0.15 : l.fallType === 'boom' ? v * 0.35 : l.fallType === 'tornado' ? v * 0.35 : l.fallType === 'homerun' ? v * 0.5 : 0; l.fall -= dt;
       if (l.fall <= 0) {
-        if (l.fallType !== 'boom') l.slow = 1.4;
+        if (flying) land(l); else if (l.fallType !== 'boom') l.slow = 1.4;
         popup(l, l.fallType === 'jockey' ? '再騎乗!' : '復活!', '#b3e5fc'); l.fallType = '';
       }
     } else if (l.slow > 0) { v *= 0.6; l.slow -= dt; }
     if (l.rocket > 0) { v *= 2.3; l.rocket -= dt; }
+    if (l.rage > 0) v *= 1.6;
     if (anyFin) v *= 1.3;
     if (l.jump > 0) l.jump -= dt;
     // インコースはほんの少し有利、横の馬とぶつかりそうな時は少し減速
@@ -755,7 +765,7 @@ function step(dt) {
       if (R.t - R.lastBig > 1.5) cutin(l, 'ロケット!!', `${label(l)} がぶっ飛ぶ!`, 'chance');
     }
     for (const f of R.fences) { // 障害物
-      if (f.hit[l.idx] || Math.abs(l.d - f.d) > 15 || l.p >= f.pos || np < f.pos) continue;
+      if (isAir(l) || f.hit[l.idx] || Math.abs(l.d - f.d) > 15 || l.p >= f.pos || np < f.pos) continue;
       f.hit[l.idx] = true;
       const r = Math.random();
       if (l.star > 0 || l.rocket > 0 || r >= 0.3) { l.jump = 0.45; popup(l, 'ジャンプ!', '#fff59d'); continue; }
@@ -788,7 +798,7 @@ function step(dt) {
       boost(l, 1.1, 1.75); popup(l, '≫ダッシュパネル!', '#ffe082');
     }
     for (const b of R.bananas) { // バナナ
-      if (b.dead || (b.owner === l && R.t - b.t < 1) || Math.abs(l.d - b.d) > 16 || l.p >= b.p || np < b.p) continue;
+      if (isAir(l) || b.dead || (b.owner === l && R.t - b.t < 1) || Math.abs(l.d - b.d) > 16 || l.p >= b.p || np < b.p) continue;
       b.dead = true;
       if (l.star > 0) { popup(l, '⭐バナナ粉砕!', '#fff59d'); continue; }
       hit(l, 'spin', 1.0, '🍌ツルッ!!'); np = Math.min(np, b.p + 0.002);
@@ -808,6 +818,7 @@ function step(dt) {
   R.bananas = R.bananas.filter(b => !b.dead && b.p > -0.5);
   R.rockets = R.rockets.filter(r => !r.dead);
   steer(dt);
+  stepEvents(dt, leaderP);
 
   // 甲羅の移動・命中
   for (const s of R.shells) {
@@ -1052,10 +1063,12 @@ function drawMap() {
     c.restore();
   }
   // 馬
-  const list = R.lanes.map(l => { const q = lanePos(g, l.p, l.d); return { l, q, s: toScreen(g, q.x, q.y) }; }).sort((a, b) => a.s.y - b.s.y);
+  const list = R.lanes.map(l => { const q = lanePos(g, l.p, l.d + (airOf(l)?.out || 0)); return { l, q, s: toScreen(g, q.x, q.y) }; }).sort((a, b) => a.s.y - b.s.y);
   list.forEach(({ l, q }) => {
     const jk = l.jump > 0 ? Math.sin((1 - l.jump / 0.45) * Math.PI) : 0;
     const fallen = l.fall > 0 && l.fallType === 'jockey';
+    if (l.rage > 0) { c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); drawRage(c, 1.3); c.restore(); }
+    const air = airOf(l);
     if (l.star > 0) { // スター中は虹色に光る
       c.save(); c.translate(q.x, q.y);
       const hue = (R.t * 400) % 360;
@@ -1066,9 +1079,9 @@ function drawMap() {
     }
     const boom = l.fall > 0 && l.fallType === 'boom';
     drawHorseOnTrack(c, g, q, l.horse, l.gait, {
-      scale: 1.3 + jk * 0.3, hop: jk * 12 + (boom ? Math.sin(Math.min(1, (0.9 - l.fall) / 0.6) * Math.PI) * 26 : 0), boost: (l.boost > 0 || l.star > 0 || l.rocket > 0) && l.fall <= 0, t: R.t, mem: l,
+      scale: (1.3 + jk * 0.3) * (air ? 1 + air.h * 0.7 : 1), hop: (air ? air.h * 55 : 0) + jk * 12 + (boom ? Math.sin(Math.min(1, (0.9 - l.fall) / 0.6) * Math.PI) * 26 : 0), boost: (l.boost > 0 || l.star > 0 || l.rocket > 0) && l.fall <= 0, t: R.t, mem: l,
       noJockey: fallen, wobble: l.fall > 0 && l.fallType === 'snag', idle: R.phase !== 'run' && R.phase !== 'entry',
-      spin: l.fall > 0 && (l.fallType === 'spin' || boom) ? R.t * (boom ? 14 : 20) : 0,
+      spin: air ? air.rot : l.fall > 0 && (l.fallType === 'spin' || boom) ? R.t * (boom ? 14 : 20) : 0,
     });
     if (l.rocket > 0) { // ロケット噴射の炎
       c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.scale(l.face || 1, 1);
@@ -1090,6 +1103,7 @@ function drawMap() {
       c.restore();
     }
   });
+  if (R.twister) { const q = lanePos(g, R.twister.p, R.twister.d); c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); drawTwister(c, 1.1); c.restore(); }
   // 甲羅
   R.shells.forEach(s => {
     const q = lanePos(g, s.p, s.d);
