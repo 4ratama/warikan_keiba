@@ -511,7 +511,7 @@ function renderRace() {
   stopBg();
   screenEl.innerHTML = `
     <div class="race-screen">
-      <div class="race-top"><span class="ttl">漢気競馬</span><span class="lap">1周勝負</span><button type="button" class="skip" data-act="skip">⏩ 結果へ</button></div>
+      <div class="race-top"><span class="ttl">漢気競馬</span><span class="lap">1周勝負</span><button type="button" class="mute" aria-label="音の切り替え">${SFX.muted ? '🔇' : '🔊'}</button><button type="button" class="skip" data-act="skip">⏩ 結果へ</button></div>
       <div class="race-area" id="raceArea"><div class="race-box" id="raceBox"><canvas id="raceCanvas"></canvas>
         <div class="flash" id="flash"></div><div class="banner" id="banner"></div><div class="cutin" id="cutin"></div></div></div>
       <ol id="standings"></ol>
@@ -590,6 +590,7 @@ function cutin(l, main, sub, cls, slow) {
   el.className = 'cutin'; void el.offsetWidth;
   el.innerHTML = `<div class="band"><img src="${l.img}" alt=""><div class="ci-t"><span class="ci-sub">${esc(sub)}</span><span class="ci-main">${esc(main)}</span></div></div>`;
   el.className = 'cutin show ' + cls;
+  SFX.whoosh(cls.startsWith('t-') ? cls.slice(2) : '');
   R.lastBig = R.t;
   if (slow) R.slowT = 1.1;
 }
@@ -819,6 +820,7 @@ function step(dt) {
   R.rockets = R.rockets.filter(r => !r.dead);
   steer(dt);
   stepEvents(dt, leaderP);
+  stepHype(leaderP);
 
   // 甲羅の移動・命中
   for (const s of R.shells) {
@@ -881,13 +883,13 @@ function step(dt) {
     R.ev1Done = true;
     const cand = running.filter(l => l.fall <= 0);
     const tg = cand[cand.length - 1];
-    if (tg && !late && tg !== lead) { tg.boost = 3.2; tg.boostMul = 1.85; cutin(tg, '覚醒!!', `最下位から逆襲 ${label(tg)}`, 'chance'); popup(tg, '🔥覚醒!!', '#ffab40'); }
+    if (tg && !late && tg !== lead) chance(tg, '覚醒!!');
   }
   if (!R.ev2Done && R.t >= R.ev2) { // ラストスパート
     R.ev2Done = true;
     const cand = running.slice(Math.floor(running.length / 2)).filter(l => l.fall <= 0);
     const tg = cand[Math.floor(Math.random() * cand.length)];
-    if (tg && !late) { boost(tg, 2.8, 1.75); cutin(tg, 'ラストスパート!', label(tg), 'chance'); popup(tg, '💨スパート!', '#80d8ff'); }
+    if (tg && !late) chance(tg, 'ラストスパート!');
   }
   // ゴール前:順位の低い馬の目の前にロケットが出現
   while (R.rocketAt.length && leaderP >= R.rocketAt[0] && running.length >= 2) {
@@ -927,13 +929,17 @@ function raceLoop(ts) {
     R.cd -= dt;
     R.lanes.forEach(l => { l.gait += dt * 1.5; });
     const c = R.cd > 0.4 ? Math.ceil(R.cd - 0.4) : 0;
-    if (c !== R.cdShown) { R.cdShown = c; showBanner(c ? String(c) : 'スタート!!', 'count', c ? 900 : 1300); if (!c) flash('#fff'); }
+    if (c !== R.cdShown) { R.cdShown = c; showBanner(c ? String(c) : 'スタート!!', 'count', c ? 900 : 1300); SFX.beep(!c); if (!c) flash('#fff'); }
     if (R.cd <= 0) R.phase = 'run';
   } else if (!R.done) {
-    R.gateT += dt;
-    let sdt = dt;
-    if (R.slowT > 0) { R.slowT -= dt; sdt = dt * 0.35; }
-    step(sdt);
+    if (!R.paused) { // ボタン待ちや復活演出の間は止める
+      R.gateT += dt;
+      let sdt = dt;
+      if (R.slowT > 0) { R.slowT -= dt; sdt = dt * 0.35; }
+      sdt *= tameRate(dt);
+      step(sdt);
+      if ((R.hoofT = (R.hoofT || 0) - dt) <= 0) { R.hoofT = R.tame > 0 ? 0.7 : 0.3; SFX.hoof(); }
+    }
   } else {
     R.lanes.forEach(l => { if (l.p < 1.06) l.p += BASE * 0.5 * dt; l.gait += dt * 8; });
   }
@@ -944,7 +950,7 @@ function raceLoop(ts) {
 }
 function skipRace() {
   if (!R || R.done) return;
-  R.silent = true; R.phase = 'run';
+  R.silent = true; R.phase = 'run'; R.paused = false;
   R.lanes.forEach(l => { if (l.p < 0) l.p = -0.006; });
   let guard = 0;
   while (!R.done && guard++ < 50000) step(0.02);
@@ -955,7 +961,9 @@ function finishRace() {
   const ranked = R.lanes.filter(l => l.rank).sort((a, b) => a.rank - b.rank);
   if (ranked.length !== R.lanes.length) return; // 全頭ゴールするまで確定しない
   M.ranking = ranked.map(l => ({ pid: l.pid, horse: l.horse.name, h: l.horse, no: l.no }));
+  const silent = R.silent;
   stopRace();
+  if (!silent) SFX.fanfare();
   RIG.win = RIG.lose = null; // 仕込みは1レースだけ
   show('podium');
 }

@@ -9,6 +9,7 @@ const isAir = l => l.fall > 0 && (l.fallType === 'tornado' || l.fallType === 'ho
 /* 画面を揺らす + 描き文字 + 対応端末は振動 */
 function impact(word, color) {
   if (!R || R.silent) return;
+  SFX.boom();
   const cv = $('#raceCanvas'), box = $('#raceBox');
   if (cv) { cv.classList.remove('shake'); void cv.offsetWidth; cv.classList.add('shake'); }
   if (box && word) {
@@ -81,7 +82,13 @@ const EVENTS = {
 
 /* step() から毎回呼ばれる */
 function stepEvents(dt, leaderP) {
-  if (!R.queue) { R.queue = shuffle(Object.keys(EVENTS)); R.marks = [0.2, 0.44, 0.68].map(m => m + rand(-0.04, 0.05)); }
+  if (!R.queue) { // 大技は毎回ではなく 0〜2個。まれに「虹レース」で全部起きる
+    const r = Math.random();
+    R.rainbow = r < 0.04;
+    R.queue = shuffle(Object.keys(EVENTS)).slice(0, R.rainbow ? 3 : r < 0.24 ? 0 : r < 0.76 ? 1 : 2);
+    const marks = R.queue.length === 3 ? [0.2, 0.42, 0.68] : shuffle([0.22, 0.44, 0.68]).slice(0, R.queue.length).sort();
+    R.marks = marks.map(m => m + rand(-0.04, 0.05));
+  }
   if (R.queue.length && leaderP >= R.marks[0] && leaderP < 0.86 && EVENTS[R.queue[0]]()) { R.queue.shift(); R.marks.shift(); }
 
   const tw = R.twister;

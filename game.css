@@ -245,3 +245,49 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
 @keyframes boomWord{0%{opacity:0;transform:translate(-50%,-50%) scale(3) rotate(-18deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-9deg)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(-9deg)}100%{opacity:0;transform:translate(-50%,-85%) scale(1.3) rotate(-9deg)}}
 
 .game .rig-note{margin-top:6px;font-family:var(--geki);font-size:1.2rem;color:#fff;-webkit-text-stroke:4px #16060a;paint-order:stroke fill}
+
+/* ---- 信頼度カラー ---- */
+.cutin.t-blue{--c1:#0a2a7a;--c2:#3a86ff;--c3:#9fe7ff}
+.cutin.t-red{--c1:#8f0014;--c2:#ff2d2d;--c3:#ffe14d}
+.cutin.t-gold{--c1:#8a5a00;--c2:#ffd21a;--c3:#fff8c4}
+.cutin.t-rainbow{--c1:#ff2d95;--c2:#2ec4ff;--c3:#fff}
+.cutin.t-rainbow .band{background:linear-gradient(90deg,#ff1744,#ff9100,#ffea00,#00e676,#00b0ff,#d500f9)}
+/* ---- ボタンを押せ! ---- */
+.game .push-ov{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(10,4,20,.78);font-family:var(--geki);color:#fff;text-align:center}
+.game .push-ov p{margin:0 12px;font-size:1.3rem}
+.game .push-btn{width:min(56vw,240px);aspect-ratio:1;border-radius:50%;border:8px solid #fff;font:inherit;font-size:clamp(2.6rem,13vw,4rem);color:#fff;background:radial-gradient(circle at 35% 30%,#ff8a80,#d50000 70%);box-shadow:0 12px 0 #5f0000,0 0 40px #ff1744;cursor:pointer;animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.1)}}
+.game .push-ov.hit .push-btn{animation:none;transform:scale(1.15)}
+.game .push-ov.blue .push-btn{background:#1e6bff;box-shadow:0 0 70px #3a86ff}
+.game .push-ov.red .push-btn{background:#e8001c;box-shadow:0 0 80px #ff1744}
+.game .push-ov.gold .push-btn{background:#e0a400;box-shadow:0 0 110px #ffd60a}
+.game .push-ov.rainbow .push-btn{background:conic-gradient(#ff1744,#ff9100,#ffea00,#00e676,#00b0ff,#d500f9,#ff1744);box-shadow:0 0 120px #fff}
+.game .push-ov.miss .push-btn{background:#555;box-shadow:none}
+.push-bar{width:60%;height:8px;border-radius:9px;background:#ffd60a;animation:shrink 5s linear forwards}
+.push-ov.hit .push-bar{visibility:hidden}
+@keyframes shrink{to{width:0}}
+/* ---- 復活演出 ---- */
+.game .end-ov{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#000;color:#fff;font-family:var(--fude);animation:endIn .35s ease-out}
+.game .end-ov b{font-weight:400;font-size:clamp(6rem,34vw,12rem);white-space:nowrap}
+.game .end-ov.crack{background:repeating-conic-gradient(from 7deg at 50% 50%,rgba(255,255,255,.9) 0 .6deg,transparent .6deg 17deg),rgba(179,0,27,.82);animation:shake .55s linear}
+.game .end-ov.crack b{font-size:clamp(3rem,17vw,7rem);color:#ffd60a;-webkit-text-stroke:8px #16060a;paint-order:stroke fill;transform:rotate(-8deg)}
+@keyframes endIn{from{opacity:0}to{opacity:1}}
+/* ---- 群予告 ---- */
+.herd-ov{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.herd-ov img{position:absolute;left:100%;width:34%;max-width:200px;transform:scaleX(-1);animation:herdRun 1.9s linear forwards}
+@keyframes herdRun{to{left:-45%}}
+.game .herd-ov b{position:absolute;left:0;right:0;top:58%;text-align:center;font-family:var(--fude);font-weight:400;font-size:clamp(2rem,10vw,4rem);color:#fff;-webkit-text-stroke:7px #16060a;paint-order:stroke fill}
+/* ---- タメ ---- */
+.race-box::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 18%,transparent 15%,rgba(0,0,0,.88) 75%)}
+.race-box.tame::after{opacity:1;animation:beat .6s ease-in-out infinite}
+@keyframes beat{0%,100%{opacity:1}20%{opacity:.7}}
+.race-screen .race-top .mute{margin-left:auto;border:0;border-radius:999px;background:rgba(0,0,0,.4);font-size:.9rem;padding:4px 10px;cursor:pointer}
+.race-screen .race-top .mute + .skip{margin-left:0}
+
+@media (max-width:500px){ /* 狭い画面でカットインの文字が切れないように */
+  .cutin .band{left:-6%;right:-6%;gap:2%}
+  .cutin img{height:100%;width:30%;object-fit:contain}
+  .cutin .ci-t{max-width:60%}
+  .game .ci-main{font-size:clamp(1.4rem,7vw,2.4rem);white-space:nowrap}
+  .cutin .ci-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
