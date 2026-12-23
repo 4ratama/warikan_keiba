@@ -6,29 +6,47 @@
 
 /* ---------------- 馬のパーツ ---------------- */
 const COLORS = [
+  { c: '#a4421c', n: '栗毛' },
   { c: '#e63946', n: 'レッド' }, { c: '#1d7fe0', n: 'ブルー' }, { c: '#2a9d55', n: 'グリーン' }, { c: '#f77f00', n: 'オレンジ' },
   { c: '#7b2cbf', n: 'パープル' }, { c: '#ff5fa2', n: 'ピンク' }, { c: '#8d5524', n: 'ブラウン' }, { c: '#2b2d42', n: 'ブラック' },
   { c: '#f4f4f4', n: 'ホワイト' }, { c: '#ffd60a', n: 'イエロー' }, { c: '#00b4d8', n: 'シアン' }, { c: '#8d99ae', n: 'グレー' },
 ];
 const PATTERNS = [{ v: 'solid', n: '無地' }, { v: 'stripe', n: 'ストライプ' }, { v: 'dots', n: '水玉' }, { v: 'check', n: 'チェック' }, { v: 'star', n: '星' }, { v: 'zigzag', n: 'ギザギザ' }];
-const MANES = [{ v: 'short', n: 'ショート' }, { v: 'long', n: 'サラサラロング' }, { v: 'mohawk', n: 'モヒカン' }, { v: 'afro', n: 'アフロ' }];
+/* 画像があるたてがみだけを選べる(assets/horse/idle_<v>_hair_band_sheet.png) */
+const MANES = [{ v: 'natural', n: 'ノーマル' }, { v: 'mohawk', n: 'モヒカン' }, { v: 'pompadour', n: 'ヤンキー' }, { v: 'bald', n: 'はげ' }]
+  .filter(m => SHEETS[`idle_${m.v}_hair_band`]);
+const JACKET_COLORS = [{ c: '#b9a283', n: 'ベージュ' }, { c: '#e63946', n: 'レッド' }, { c: '#1d5fd0', n: 'ブルー' }, { c: '#2a9d55', n: 'グリーン' }, { c: '#7b2cbf', n: 'パープル' }, { c: '#ffc300', n: 'イエロー' }, { c: '#2b2d42', n: 'ブラック' }, { c: '#f4f4f4', n: 'ホワイト' }];
 const MANE_COLORS = [
   { c: '#2b2d42', n: 'ブラック' }, { c: '#7a4a1f', n: 'ブラウン' }, { c: '#f2c14e', n: 'ゴールド' }, { c: '#ffffff', n: 'ホワイト' },
   { c: '#ff7eb6', n: 'ピンク' }, { c: '#4cc9f0', n: 'スカイ' }, { c: '#e63946', n: 'レッド' }, { c: '#9b5de5', n: 'パープル' },
 ];
-const HEADS = [{ v: 'none', n: 'なし' }, { v: 'crown', n: '王冠' }, { v: 'ribbon', n: 'リボン' }, { v: 'horn', n: 'ユニコーン' }, { v: 'hachimaki', n: 'ハチマキ' }, { v: 'hat', n: 'シルクハット' }, { v: 'glasses', n: 'グラサン' }];
+const HEADS = [{ v: 'none', n: 'なし' }, { v: 'horn', n: 'ユニコーン' }, { v: 'sushi', n: '大トロ' }, { v: 'ricecooker', n: '炊飯器' }, { v: 'kabuto', n: '兜' }];
 const HNAMES = ['ハヤテノカゼ', 'ダイスキニンジン', 'オトコギサンダー', 'ゴールデンマーチ', 'ナイトメアラン', 'ウマウマタロウ', 'サクラフブキ', 'ブルーコメット',
   'ワリカンキング', 'ゴチソウサマ', 'カチウマゴウ', 'ニンジンロケット', 'イッキノミ', 'シメノラーメン', 'オゴリマスヨ', 'サイフガピンチ', 'ノミホウダイ', 'カンパイボーイ'];
+const swatches = list => list.map(c => ({ v: c.c, n: c.n, sw: c.c }));
 const OPTS = [
-  { key: 'color', label: 'カラー', list: COLORS.map(c => ({ v: c.c, n: c.n, sw: c.c })) },
+  { key: 'color', label: '馬の色', list: swatches(COLORS) },
   { key: 'pattern', label: '模様', list: PATTERNS.map(p => ({ ...p, pt: true })) },
-  { key: 'mane', label: '毛並み', list: MANES },
-  { key: 'maneColor', label: '毛の色', list: MANE_COLORS.map(c => ({ v: c.c, n: c.n, sw: c.c })) },
+  { key: 'mane', label: '髪型', list: MANES },
+  { key: 'maneColor', label: '毛の色', list: swatches(MANE_COLORS) },
   { key: 'head', label: 'かぶりもの', list: HEADS },
-];
+  { key: 'jacket', label: '服の色', list: swatches(JACKET_COLORS) },
+  { key: 'band', label: '鉢巻の色', list: swatches([{ c: '#d62828', n: 'レッド' }, ...MANE_COLORS.filter(c => c.n !== 'レッド')]) },
+  { key: 'hair', label: '騎手の髪', list: swatches([{ c: '#2a211d', n: '黒髪' }, ...MANE_COLORS.filter(c => c.n !== 'ブラック')]) },
+].filter(o => o.list.length > 1);
+const DEFAULT_LOOK = { color: '#a4421c', pattern: 'solid', mane: 'natural', maneColor: '#2b2d42', head: 'none', jacket: '#b9a283', band: '#d62828', hair: '#2a211d' };
 const pickR = a => a[Math.floor(Math.random() * a.length)];
-const randomLook = () => ({ color: pickR(COLORS).c, pattern: pickR(PATTERNS).v, mane: pickR(MANES).v, maneColor: pickR(MANE_COLORS).c, head: pickR(HEADS).v });
-const withDefaults = h => ({ mane: 'short', maneColor: '#2b2d42', head: 'none', pattern: 'solid', ...h });
+const randomLook = () => Object.fromEntries(Object.keys(DEFAULT_LOOK).map(k => {
+  const o = OPTS.find(x => x.key === k);
+  return [k, o ? pickR(o.list).v : DEFAULT_LOOK[k]];
+}));
+/* 以前の保存データにある、画像の無い髪型・かぶりものは既定に戻す */
+const withDefaults = h => {
+  const d = { ...DEFAULT_LOOK, ...h };
+  if (!MANES.some(m => m.v === d.mane)) d.mane = 'natural';
+  if (!HEADS.some(x => x.v === d.head)) d.head = 'none';
+  return d;
+};
 
 /* ---------------- 色ユーティリティ・模様 ---------------- */
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -62,107 +80,8 @@ const tileUrl = (c, p) => { const k = c + p; if (!tileUrlCache.has(k)) tileUrlCa
 
 /* ---------------- 馬の描画(右向き・原点中心) ---------------- */
 const INK = '#1f2340';
-function drawJockey(c, fill) {
-  c.lineWidth = 1.3; c.strokeStyle = INK;
-  c.fillStyle = fill; c.beginPath(); c.ellipse(-1, -12, 4, 6, -0.35, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(1.5, -19.5, 3.6, 0, Math.PI * 2); c.fill(); c.stroke();
-}
 function drawHorse(c, hh, gait = 0, o = {}) {
-  const h = withDefaults(hh);
-  const fill = c.createPattern(patternTile(h.color, h.pattern), 'repeat');
-  const dark = shade(h.color, -0.4);
-  const mc = h.maneColor;
-  const sway = Math.sin(gait * 1.0) * 2;
-  c.lineJoin = 'round'; c.lineCap = 'round';
-  // 脚
-  const leg = (x, ph, back) => {
-    const a = Math.sin(gait + ph) * (o.idle ? 0.12 : 0.65);
-    c.beginPath(); c.moveTo(x, 3);
-    const kx = x + Math.sin(a) * 6, ky = 3 + Math.cos(a) * 7;
-    c.lineTo(kx, ky); c.lineTo(kx + Math.sin(a + (back ? 0.6 : -0.6)) * 6, ky + 6);
-    c.strokeStyle = back ? shade(h.color, -0.55) : dark; c.lineWidth = 3.4; c.stroke();
-  };
-  leg(-11, Math.PI, true); leg(9, 0, true); leg(-8, 0, false); leg(12, Math.PI, false);
-  // しっぽ
-  c.strokeStyle = mc; c.fillStyle = mc;
-  if (h.mane === 'afro') { [[-19, -2, 4.5], [-23, 2, 4], [-20, 5, 3.6]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y + sway * 0.4, r, 0, 7); c.fill(); }); }
-  else if (h.mane === 'mohawk') { c.lineWidth = 4; c.beginPath(); c.moveTo(-15, -3); c.lineTo(-24, -9 + sway); c.stroke(); }
-  else {
-    const len = h.mane === 'long' ? 1.4 : 1;
-    c.lineWidth = h.mane === 'long' ? 5 : 4;
-    c.beginPath(); c.moveTo(-15, -3); c.quadraticCurveTo(-24 * len, -4 + sway * 1.5, -25 * len, 7 * len); c.stroke();
-  }
-  // 胴体・首
-  c.lineWidth = 1.4; c.strokeStyle = INK; c.fillStyle = fill;
-  c.beginPath(); c.ellipse(0, 0, 16, 7.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(8, -5); c.lineTo(16, -16); c.lineTo(22, -13); c.lineTo(15, 2); c.closePath(); c.fill(); c.stroke();
-  // たてがみ
-  c.fillStyle = mc; c.strokeStyle = mc;
-  if (h.mane === 'short') { c.lineWidth = 3.2; c.beginPath(); c.moveTo(9, -6); c.lineTo(16.5, -17); c.stroke(); }
-  else if (h.mane === 'long') {
-    c.lineWidth = 2.4;
-    for (let k = 0; k <= 4; k++) { const t = k / 4, x = 8.5 + 8 * t, y = -5.5 - 11 * t; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 5, y + 2, x - 7 - sway, y + 9); c.stroke(); }
-  } else if (h.mane === 'mohawk') {
-    for (let k = 0; k < 4; k++) {
-      const t = k / 3.3, x = 9 + 7.5 * t, y = -6 - 10.5 * t;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 7.5, y - 5.5); c.lineTo(x + 2.5, y - 3); c.closePath(); c.fill();
-    }
-  } else if (h.mane === 'afro') {
-    for (let k = 0; k <= 4; k++) { const t = k / 4; c.beginPath(); c.arc(8 + 8.5 * t, -6 - 11 * t, 3.4, 0, 7); c.fill(); }
-    c.beginPath(); c.arc(19.5, -19.5, 3.6, 0, 7); c.fill();
-  }
-  // 頭
-  c.fillStyle = h.color; c.strokeStyle = INK; c.lineWidth = 1.4;
-  c.beginPath(); c.ellipse(23, -13, 7.2, 3.8, 0.45, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(17, -17); c.lineTo(18.5, -22.5); c.lineTo(20.5, -17.5); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = INK; c.beginPath(); c.arc(22.5, -14.6, 1.1, 0, 7); c.fill();
-  // かぶりもの
-  drawHead(c, h.head, sway);
-  // ゼッケン
-  c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 1;
-  c.beginPath(); c.rect(-7, -4, 11, 8); c.fill(); c.stroke();
-  if (!o.noJockey) drawJockey(c, fill);
-}
-function drawHead(c, kind, sway) {
-  c.strokeStyle = INK; c.lineWidth = 1.1;
-  switch (kind) {
-    case 'crown':
-      c.fillStyle = '#ffd60a';
-      c.beginPath(); c.moveTo(17, -19); c.lineTo(17, -25); c.lineTo(19, -22); c.lineTo(20.5, -26.5); c.lineTo(22, -22); c.lineTo(24, -25); c.lineTo(24, -19); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#e63946'; c.beginPath(); c.arc(20.5, -20.8, 1, 0, 7); c.fill();
-      break;
-    case 'ribbon':
-      c.fillStyle = '#ff5fa2';
-      c.beginPath(); c.moveTo(19, -20); c.lineTo(13.5, -24); c.lineTo(14, -16.5); c.closePath(); c.fill(); c.stroke();
-      c.beginPath(); c.moveTo(19, -20); c.lineTo(24.5, -24.5); c.lineTo(24, -17); c.closePath(); c.fill(); c.stroke();
-      c.beginPath(); c.arc(19, -20, 1.8, 0, 7); c.fill(); c.stroke();
-      break;
-    case 'horn':
-      c.fillStyle = '#fff3b0';
-      c.beginPath(); c.moveTo(21.5, -16.5); c.lineTo(28, -29); c.lineTo(24.5, -15.5); c.closePath(); c.fill(); c.stroke();
-      c.strokeStyle = '#ff7eb6'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(22.6, -19); c.lineTo(25, -18.4); c.moveTo(23.8, -22.4); c.lineTo(25.8, -21.8); c.moveTo(25.2, -25.4); c.lineTo(26.6, -25); c.stroke();
-      break;
-    case 'hachimaki':
-      c.strokeStyle = '#fff'; c.lineWidth = 3.2;
-      c.beginPath(); c.moveTo(17.5, -17.5); c.lineTo(26.5, -13.5); c.stroke();
-      c.lineWidth = 2; c.beginPath(); c.moveTo(17.5, -17.5); c.lineTo(11, -20 + sway); c.moveTo(17.5, -17.5); c.lineTo(11.5, -15 + sway); c.stroke();
-      c.fillStyle = '#e63946'; c.beginPath(); c.arc(22, -15.6, 1.3, 0, 7); c.fill();
-      break;
-    case 'hat':
-      c.fillStyle = '#1f2340';
-      c.fillRect(16.5, -29, 7.5, 10);
-      c.strokeStyle = '#1f2340'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(14.5, -19); c.lineTo(26, -19); c.stroke();
-      c.fillStyle = '#e63946'; c.fillRect(16.5, -22.5, 7.5, 2);
-      break;
-    case 'glasses':
-      c.fillStyle = '#111';
-      c.beginPath(); c.ellipse(23.2, -14.6, 3, 2.1, 0.45, 0, 7); c.fill();
-      c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); c.moveTo(20.5, -16); c.lineTo(17, -17.5); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(22.4, -15.4, 0.8, 0, 7); c.fill();
-      break;
-    default: break;
-  }
+  drawSprite(c, withDefaults(hh), gait, o);
 }
 function horseImage(h, w = 132, ht = 96) {
   const cv = document.createElement('canvas');
@@ -170,9 +89,10 @@ function horseImage(h, w = 132, ht = 96) {
   cv.width = w * k; cv.height = ht * k;
   const c = cv.getContext('2d');
   c.scale(k, k);
-  c.translate(w / 2 - 2, ht / 2 + 8);
-  c.scale(w / 66, w / 66);
-  drawHorse(c, h, 0.6);
+  const u = Math.min(w / 64, ht / 54);
+  c.translate(w / 2 - u, ht / 2 + 9.5 * u);
+  c.scale(u, u);
+  drawHorse(c, h, 0, { idle: true, size: Math.min(560, Math.round(67 * u * k)) });
   return cv.toDataURL();
 }
 
@@ -428,7 +348,7 @@ function freeCombos(pid) {
 function makeDraft(pid, forceRandom) {
   const { combos, names } = takenBy(pid);
   const saved = !forceRandom && (M.entries[pid] || state.horses[pid]);
-  const d = saved ? withDefaults(saved) : { name: '', ...randomLook() };
+  const d = saved ? withDefaults(saved) : { name: '', ...DEFAULT_LOOK };
   if (combos.has(comboKey(d))) {
     const used = new Set(Object.values(M.entries).map(h => h.color));
     const free = freeCombos(pid);
@@ -494,7 +414,7 @@ function drawCustPreview(dt) {
   const k = Math.min(cv.width / 70, cv.height / 58);
   c.translate(cv.width / 2 - 2.5 * k, cv.height / 2 + 6.5 * k + Math.sin(custT * 3) * 4);
   c.scale(k, k);
-  drawHorse(c, M.draft, custT * 9);
+  drawHorse(c, M.draft, custT * 9, { idle: true, size: 560 });
 }
 /* ◀▶ で選択肢を切り替え(色×模様が他の人と被る組み合わせは飛ばす) */
 function cycleOpt(key, dir) {
@@ -1162,7 +1082,7 @@ function drawRace(dt = 1 / 60) {
       c.translate(-18 - Math.min(14, back), 10);
       c.rotate(R.t * 9);
       c.scale(0.9, 0.9); c.translate(0, 14);
-      drawJockey(c, c.createPattern(patternTile(l.horse.color, l.horse.pattern), 'repeat'));
+      drawRider(c, withDefaults(l.horse));
       c.restore();
     }
   });
