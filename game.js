@@ -1210,13 +1210,14 @@ function renderResultScreen() {
     <div class="res-hero">
       <h1 class="fire-title">${M.mode === 'full' ? '漢 誕生!!' : '結果発表'}</h1>
       ${M.mode === 'full' ? `<img src="${horseImage(loser.h, 260, 190)}" alt=""><br><div class="who">${esc(personName(loser.pid))} さん</div>
-        ${M.rigged ? '' : `<span class="amt">${yen(total)} 全額おごり!</span>`}` : ''}
+        <span class="amt">${yen(total)} 全額おごり!</span>` : ''}
+      ${M.rigged ? '<div class="rig-note">実は仕込み?(笑)</div>' : ''}
     </div>
     <div class="panel">
       <div class="ranks">${M.ranking.map((r, i) => `
         <div class="rk ${i === n - 1 ? 'loser' : ''}"><span class="m">${medal(i)}</span><img src="${horseImage(r.h, 80, 58)}" alt="">
           <div><b>${esc(personName(r.pid))}</b><small>${r.no}番 ${esc(r.horse)}</small></div>
-          ${M.rigged ? '' : `<div style="text-align:right"><span class="y">${yen(amts[i])}</span><br><small>${pcts[i]}%</small></div>`}</div>`).join('')}</div>
+          <div style="text-align:right"><span class="y">${yen(amts[i])}</span><br><small>${pcts[i]}%</small></div></div>`).join('')}</div>
       ${M.rigged ? '' : `<div class="g-row">
         <button type="button" class="g-btn" data-act="apply">✅ 精算に反映</button>
       </div>`}
