@@ -35,6 +35,6 @@
 ## 画像の追加
 
 `assets/horse/<idle|run>_<natural|mohawk|pompadour|bald>_hair_band_sheet.png` を置いて `python3 tools/build_assets.py` を実行します。
-コースの絵は `assets/bg/track.jpg`(差し替える場合は `game.js` の `TRACK_PTS` も測り直し)。
+観客席の絵は `assets/bg/stand.jpg`。コースの絵は `assets/bg/track.jpg`(差し替える場合は `game.js` の `TRACK_PTS` も測り直し)。
 画像は1120×1120の透過PNG(560pxの2×2)、蹄の下端を y=511 に揃えます。
 色のキー:馬体=水色、たてがみ・尾=黄、服=紫、鉢巻=ピンク、髪=緑。

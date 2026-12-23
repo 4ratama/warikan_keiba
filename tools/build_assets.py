@@ -67,3 +67,7 @@ open(f'{ROOT}/assets.js', 'w').write('\n'.join(out) + '\n')
 track = f'{ROOT}/assets/bg/track.jpg'
 if os.path.exists(track):
     open(f'{ROOT}/assets.js', 'a').write(f"const TRACK_DATA = '{url(cv2.imread(track), q=82)}';\n")
+
+stand = f'{ROOT}/assets/bg/stand.jpg'
+if os.path.exists(stand):
+    open(f'{ROOT}/assets.js', 'a').write(f"const STAND_DATA = '{url(cv2.imread(stand), q=80)}';\n")

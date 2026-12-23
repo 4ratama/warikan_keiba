@@ -3,39 +3,25 @@
    テレビ中継風のレース画面(横から追うカメラ + 全体マップ)
    game.js の R / RG / drawMap / ordered などを利用します
    ========================================================= */
-let backdrop = null; // 観客席と柵(横に繰り返す)
-function makeBackdrop(w, h) {
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#2b2340'); g.addColorStop(0.45, '#c8733f'); g.addColorStop(1, '#f0c27b');
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
-  // スタンドと観客
-  const top = h * 0.3, tier = h * 0.16;
-  const skin = ['#e8b48a', '#c98d62', '#f2cfae'], shirt = ['#7a2e2e', '#2e4a7a', '#3d6b45', '#a8832d', '#4b3b63', '#d9d2c3'];
-  for (let t = 0; t < 3; t++) {
-    const y = top + t * tier;
-    c.fillStyle = t % 2 ? '#3a3038' : '#463a42'; c.fillRect(0, y, w, tier);
-    for (let r = 0; r < 3; r++) for (let x = (r % 2) * 7; x < w; x += 14) {
-      const yy = y + 12 + r * (tier - 18) / 3 + Math.random() * 3;
-      c.fillStyle = pickR(shirt); c.fillRect(x - 5, yy + 3, 10, 10);
-      c.fillStyle = pickR(skin); c.beginPath(); c.arc(x, yy, 4.5, 0, 7); c.fill();
-    }
-    c.fillStyle = '#16121c'; c.fillRect(0, y + tier - 5, w, 5);
+/* 観客席の絵(assets/bg/stand.jpg)。継ぎ目が出ないように1枚おきに反転して並べる */
+const STAND = loadImg(STAND_DATA);
+function drawStand(c, W, height, scroll) {
+  if (!STAND.complete || !STAND.naturalWidth) return;
+  const w = Math.ceil(STAND.naturalWidth * height / STAND.naturalHeight);
+  const first = Math.floor(scroll / w);
+  for (let i = first; i * w - scroll < W; i++) {
+    c.save();
+    c.translate(i * w - scroll, 0);
+    if (i % 2) { c.translate(w, 0); c.scale(-1, 1); }
+    c.drawImage(STAND, 0, 0, w + 1, height);
+    c.restore();
   }
-  for (let x = 40; x < w; x += 150) { // のぼり旗
-    c.fillStyle = '#16121c'; c.fillRect(x, h * 0.12, 4, h * 0.34);
-    c.fillStyle = pickR(['#d62828', '#f4a300', '#1d5fd0']); c.fillRect(x + 4, h * 0.13, 26, h * 0.2);
-    c.fillStyle = '#fff'; c.font = '900 20px serif'; c.textAlign = 'center'; c.fillText('漢', x + 17, h * 0.2); c.fillText('気', x + 17, h * 0.27);
-  }
-  return cv;
 }
 
 function drawRace() {
   drawMap();
   const c = R.ctx, g = RG, W = g.W, H = g.H;
   const horizon = H * 0.42;
-  if (!backdrop || backdrop.width !== Math.ceil(W / 100) * 150) backdrop = makeBackdrop(Math.ceil(W / 100) * 150, Math.ceil(horizon));
 
   // カメラ:先頭集団を追う。離れたら引く
   const ord = ordered();
@@ -58,8 +44,7 @@ function drawRace() {
   c.setTransform(R.k, 0, 0, R.k, 0, 0);
   c.clearRect(0, 0, W, H);
   // 背景(奥ほどゆっくり流れる)
-  const bw = backdrop.width, off = ((scroll * 0.35) % bw + bw) % bw;
-  for (let x = -off; x < W; x += bw) c.drawImage(backdrop, x, 0);
+  drawStand(c, W, horizon, scroll * 0.35);
   // ダート
   const dirt = c.createLinearGradient(0, horizon, 0, H);
   dirt.addColorStop(0, '#9a6a3c'); dirt.addColorStop(1, '#c89356');
@@ -82,7 +67,7 @@ function drawRace() {
     c.fillStyle = '#f4efe6'; c.fillRect(gx - 4, H * 0.24, 8, H * 0.7);
     for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? INK : '#fff'; c.fillRect(gx - 7 + (i % 2) * 7, horizon + 10 + i * 30, 7, 30); }
     c.fillStyle = '#d62828'; c.beginPath(); c.arc(gx, H * 0.24, 34, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.font = '900 20px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GOAL', gx, H * 0.24);
+    c.fillStyle = '#fff'; c.font = '20px "Reggae One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GOAL', gx, H * 0.24);
   }
 
   // コース上の物と馬を、奥から順に描く
@@ -125,18 +110,29 @@ function drawRace() {
     const ty = y - 46 * u - hop;
     c.fillStyle = l.horse.color; c.strokeStyle = INK; c.lineWidth = 2;
     c.beginPath(); c.arc(x - 3 * u, ty, 14, 0, 7); c.fill(); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 15px sans-serif'; c.fillStyle = contrast(l.horse.color); c.fillText(l.no, x - 3 * u, ty + 1);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '15px "Reggae One", sans-serif'; c.fillStyle = contrast(l.horse.color); c.fillText(l.no, x - 3 * u, ty + 1);
     c.textAlign = 'left'; c.lineWidth = 4; c.strokeStyle = INK; c.fillStyle = l.rank ? '#ffd60a' : '#fff';
     const tag = (l.rank ? `${l.rank}着 ` : '') + l.name + (l.item && !l.rank ? ' ' + ITEMS[l.item].e : '');
     c.strokeText(tag, x - 3 * u + 18, ty + 1); c.fillText(tag, x - 3 * u + 18, ty + 1);
   }));
   items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
   rail(H * 0.95, 1.6);
+  // 地響きの描き文字
+  if (R.phase === 'run') {
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    for (let k = 0; k < 4; k++) {
+      const shake = Math.sin(R.t * 34 + k * 2) * 3;
+      c.save(); c.translate(W * (0.07 + k * 0.085) + shake, H * (0.87 - k * 0.028) - shake); c.rotate(-0.28);
+      c.font = `${34 + k * 7}px "Reggae One", sans-serif`; c.lineWidth = 9; c.strokeStyle = INK; c.fillStyle = goalClose ? '#ffd60a' : '#fff';
+      c.strokeText('ド', 0, 0); c.fillText('ド', 0, 0); c.restore();
+    }
+    c.restore();
+  }
 
   R.popups.forEach(p => {
     const k = (R.t - p.t0) / 1.4;
     c.globalAlpha = clamp(1 - k, 0, 1);
-    c.font = '900 24px sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = INK;
+    c.font = '24px "Reggae One", sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = INK;
     const x = clamp(sx(p.l.p), 130, W - 130), y = sy(p.l.d) - 56 * unit(p.l.d) - k * 24;
     c.strokeText(p.text, x, y); c.fillStyle = p.color; c.fillText(p.text, x, y);
     c.globalAlpha = 1;
@@ -150,11 +146,11 @@ function drawRace() {
   c.fillStyle = 'rgba(20,16,40,.88)'; c.fillRect(10, 10, W * 0.62, 62);
   c.fillStyle = '#d62828'; c.fillRect(10, 10, 10, 62);
   c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.fillStyle = '#ffd166'; c.font = '900 18px sans-serif';
+  c.fillStyle = '#ffd166'; c.font = '18px "Reggae One", sans-serif';
   c.fillText(goalClose ? '最後の直線!!' : `残り ${Math.max(0, Math.round((1 - lead) * 100))}%`, 30, 28);
-  c.fillStyle = '#fff'; c.font = '900 22px sans-serif'; c.fillText(`先頭 ${top.no}番 ${top.horse.name}`, 30, 54, W * 0.62 - 30);
+  c.fillStyle = '#fff'; c.font = '22px "Reggae One", sans-serif'; c.fillText(`先頭 ${top.no}番 ${top.horse.name}`, 30, 54, W * 0.62 - 30);
   if (R.phase === 'entry') {
-    c.font = '900 34px sans-serif'; c.lineWidth = 7; c.strokeStyle = INK; c.fillStyle = '#ffd60a'; c.textAlign = 'center';
+    c.font = '34px "Reggae One", sans-serif'; c.lineWidth = 7; c.strokeStyle = INK; c.fillStyle = '#ffd60a'; c.textAlign = 'center';
     c.strokeText('各馬ゲートイン…', W / 2, H * 0.38); c.fillText('各馬ゲートイン…', W / 2, H * 0.38);
   }
 }

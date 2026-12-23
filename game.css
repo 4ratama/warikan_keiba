@@ -212,3 +212,19 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
   .opt{grid-template-columns:4.4em 40px 1fr 40px}
   .arr{width:40px;height:40px}
 }
+
+/* ---- 劇画風の文字(Reggae One=太い描き文字 / Yuji Syuku=筆) ---- */
+.game{--geki:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;--fude:"Yuji Syuku","Hiragino Mincho ProN",serif;font-synthesis:none}
+.game .g-btn,.game h2,.game .g-label,.game .g-total,.game .mcard b,.game .cust-head,.game .opt-l,.game .opt-v,.game .who,.game .full-msg,
+.game .race-top .ttl,.game .race-top .lap,.game #standings li,.game .banner,.game .ci-main,.game .ci-sub,.game .pod-title,.game .win-badge,
+.game .win-name,.game .rank-list,.game .rk,.game .res-hero .amt,.game .big-msg p,.game .tap{font-family:var(--geki);font-weight:400}
+/* 筆文字の金色タイトル */
+.game .fire-title{font-family:var(--fude);font-weight:400;letter-spacing:0;transform:rotate(-4deg) skewX(-6deg);
+  color:#ffd60a;-webkit-text-stroke:10px #16060a;paint-order:stroke fill;text-shadow:6px 8px 0 #b3001b}
+.game .title-sub{font-family:var(--geki);font-weight:400;background:#16060a;color:#fff;padding:4px 16px;transform:rotate(-4deg);-webkit-text-stroke:0;text-shadow:none;box-shadow:5px 5px 0 #b3001b}
+.game .title-quote{position:relative;z-index:2;margin:18px 0 0;font-family:var(--fude);font-size:clamp(1.5rem,7.5vw,2.6rem);color:#fff;
+  -webkit-text-stroke:6px #16060a;paint-order:stroke fill;animation:quake .18s steps(2) infinite}
+.game .banner,.game .ci-main{-webkit-text-stroke:6px #16060a;text-shadow:4px 5px 0 #b3001b}
+.game .ci-main{transform:skewX(-8deg)}
+@keyframes quake{0%{translate:-1px 1px}100%{translate:1px -1px}}
+@media (prefers-reduced-motion:reduce){.game .title-quote{animation:none}}

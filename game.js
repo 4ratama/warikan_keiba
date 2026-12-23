@@ -207,6 +207,8 @@ function openGame() {
   const racers = state.people.map(p => p.id).slice(0, MAX_RACERS);
   M = { racers, itemIds: state.items.filter(i => amountOf(i) > 0 && !i.done).map(i => i.id), mode: null, pcts: defaultPcts(racers.length), entries: {}, order: [], turn: 0, draft: null, ranking: null };
   game.hidden = false;
+  // canvas で使う前に書体を読み込んでおく
+  document.fonts?.load('24px "Reggae One"', '漢気競馬残り最後の直線先頭番各馬ゲートインドッ' + state.people.map(p => p.name).join('') + HNAMES.join('')).catch(() => {});
   document.body.style.overflow = 'hidden';
   startBg();
   show('title');
@@ -286,6 +288,7 @@ function renderTitle() {
       <div class="flames">${flames}</div>
       <h1 class="fire-title">漢気競馬</h1>
       <p class="title-sub outline">〜 払うのは誰だ!? 1周勝負 〜</p>
+      <p class="title-quote">財布の覚悟はいいか</p>
       <div class="tap outline">▶ TAP TO START</div>
     </div>`;
 }
@@ -1005,7 +1008,7 @@ function drawMap() {
       const hue = (R.t * 120 + k * 40) % 360;
       c.fillStyle = `hsla(${hue},90%,60%,.92)`; c.strokeStyle = '#fff'; c.lineWidth = 2;
       c.beginPath(); c.roundRect ? c.roundRect(-8, -8, 16, 16, 4) : c.rect(-8, -8, 16, 16); c.fill(); c.stroke();
-      c.fillStyle = '#fff'; c.font = '900 12px sans-serif'; c.fillText('?', 0, 1);
+      c.fillStyle = '#fff'; c.font = '12px "Reggae One", sans-serif'; c.fillText('?', 0, 1);
       c.restore();
     });
   });
@@ -1129,21 +1132,21 @@ function drawMap() {
     const y = s.y - 36;
     c.fillStyle = l.horse.color; c.strokeStyle = INK; c.lineWidth = 2;
     c.beginPath(); c.arc(s.x, y, 11, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = contrast(l.horse.color); c.font = '900 13px sans-serif'; c.fillText(l.no, s.x, y + 0.5);
+    c.fillStyle = contrast(l.horse.color); c.font = '13px "Reggae One", sans-serif'; c.fillText(l.no, s.x, y + 0.5);
     if (l.fall > 0 && l.fallType !== 'snag') { c.font = `18px ${EMOJI}`; c.fillText('💫', s.x + 17, y + 4); }
     if (l.item && !l.rank) { // 持っているアイテム
       c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = INK; c.lineWidth = 1.5;
       c.beginPath(); c.arc(s.x - 22, y, 10, 0, 7); c.fill(); c.stroke();
       c.font = `13px ${EMOJI}`; c.fillText(ITEMS[l.item].e, s.x - 22, y + 1);
     }
-    if (l.rank) { c.font = '900 15px sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(`${l.rank}着`, s.x + 28, y); c.fillStyle = '#ffd60a'; c.fillText(`${l.rank}着`, s.x + 28, y); }
+    if (l.rank) { c.font = '15px "Reggae One", sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(`${l.rank}着`, s.x + 28, y); c.fillStyle = '#ffd60a'; c.fillText(`${l.rank}着`, s.x + 28, y); }
   });
-  c.font = '900 34px sans-serif'; c.fillStyle = 'rgba(255,255,255,.85)';
+  c.font = '34px "Reggae One", sans-serif'; c.fillStyle = 'rgba(255,255,255,.85)';
   const cp = toScreen(g, g.S * 0.35, 0);
   c.fillText('漢気杯', cp.x, cp.y);
-  c.font = '800 14px sans-serif'; c.fillText('OTOKOGI CUP · 1周', cp.x, cp.y + 26);
+  c.font = '14px "Reggae One", sans-serif'; c.fillText('OTOKOGI CUP · 1周', cp.x, cp.y + 26);
   const gp = toScreen(g, g.F + 4, g.Rc - g.TB / 2 - 20);
-  c.font = '900 15px sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText('GOAL', gp.x, gp.y); c.fillStyle = '#fff'; c.fillText('GOAL', gp.x, gp.y);
+  c.font = '15px "Reggae One", sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText('GOAL', gp.x, gp.y); c.fillStyle = '#fff'; c.fillText('GOAL', gp.x, gp.y);
 }
 
 /* ---------------- 5. レース結果(1着を大きく表示) ---------------- */
