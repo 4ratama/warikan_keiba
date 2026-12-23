@@ -568,7 +568,7 @@ function renderPass() {
 }
 
 /* ---------------- 4. レース ---------------- */
-const BASE = 0.028;             // 1周 ≒ 30秒(1着のゴールタイム)
+const BASE = 0.024;             // 1周 ≒ 30秒(1着のゴールタイム。ブースト類込み)
 const ENTRY_T = 2.6;            // ゲートへ入る演出の長さ
 let RG = null;                  // レースのコース形状
 
@@ -594,15 +594,19 @@ function renderRace() {
   const inner = -RG.TB / 2 + 14, outer = RG.TB / 2 - 14;
   R = {
     ctx: cv.getContext('2d'), k: scale * dpr, t: 0, pt: 0, phase: 'entry', cd: 0, cdShown: null, last: performance.now(),
-    done: false, finished: [], popups: [], confirmed: null, lastConfirmed: false, leader: null, lastBig: -99, slowT: 0, gateT: 0,
+    done: false, finished: [], popups: [], leader: null, lastBig: -99, slowT: 0, gateT: 0,
     ev1: rand(9, 13), ev2: rand(17, 21), ev1Done: false, ev2Done: false, raf: 0, timers: [], silent: false, endTimer: null,
+    // アイテム関連
+    boxes: [0.2, 0.45, 0.68].map(pos => ({ pos: pos + rand(-0.03, 0.03), taken: {} })),
+    panels: [rand(0.3, 0.4), rand(0.55, 0.62), rand(0.78, 0.86)].map(pos => ({ pos })),
+    bananas: [], shells: [], fx: [], blueAt: rand(0.62, 0.88), blueDone: false,
     lanes: M.gates.map((pid, i) => {
       const h = M.entries[pid];
       return {
         idx: i, no: i + 1, pid, name: personName(pid), horse: h, img: horseImage(h, 150, 110),
         d: n === 1 ? 0 : inner + (outer - inner) * i / (n - 1),
         p: -0.11 - i * 0.012, p0: -0.11 - i * 0.012, mul: 1, tgt: 1, next: 0, fall: 0, fallType: '', slow: 0, boost: 0, boostMul: 1, rb: rand(0, 1),
-        jump: 0, rank: null, finT: null, lowT: -99, gait: Math.random() * 6,
+        jump: 0, rank: null, finT: null, lowT: -99, gait: Math.random() * 6, item: null, itemT: 0, star: 0, slip: 0,
         fences: Array.from({ length: Math.random() < 0.5 ? 1 : 2 }, () => ({ pos: rand(0.12, 0.88), done: false })).sort((a, b) => a.pos - b.pos),
         carrots: Math.random() < 0.7 ? [{ pos: rand(0.15, 0.9), done: false }] : [],
       };
@@ -650,6 +654,49 @@ function ordered() {
   });
 }
 
+/* ---- アイテム ---- */
+const ITEMS = {
+  red: { e: '🔴', n: '赤甲羅' }, banana: { e: '🍌', n: 'バナナの皮' }, dash: { e: '⚡', n: 'ダッシュ' },
+  gold: { e: '🥕', n: '金のにんじん' }, star: { e: '⭐', n: 'スター' },
+};
+/* 順位が低いほど強いアイテムが出やすい(r: 0=先頭〜1=最後尾) */
+function pickItem(r) {
+  const w = { banana: 0.1 + 0.45 * (1 - r), red: 0.25 + 0.2 * r, dash: 0.3, gold: 0.05 + 0.25 * r, star: 0.02 + 0.2 * r };
+  let x = Math.random() * Object.values(w).reduce((a, b) => a + b, 0);
+  for (const [k, v] of Object.entries(w)) { x -= v; if (x <= 0) return k; }
+  return 'dash';
+}
+function boost(l, sec, mul) { if (l.boost > 0 && l.boostMul > mul) { l.boost = Math.max(l.boost, sec); return; } l.boost = sec; l.boostMul = mul; }
+function fx(kind, p, d) { if (!R.silent) R.fx.push({ kind, p, d, t0: R.t }); }
+/* 攻撃を受ける(スター中は無効) */
+function hit(l, kind, sec, text) {
+  if (l.rank) return;
+  if (l.star > 0) { popup(l, '⭐ガード!', '#fff59d'); return; }
+  l.fall = Math.max(l.fall, sec); l.fallType = kind; l.boost = 0; l.jump = 0;
+  popup(l, text, '#ff8a80');
+}
+function useItem(l, ord) {
+  const it = l.item; l.item = null;
+  switch (it) {
+    case 'dash': boost(l, 1.5, 1.85); popup(l, '⚡ダッシュ!', '#fff176'); fx('spark', l.p, l.d); break;
+    case 'gold': boost(l, 3.2, 1.9); popup(l, '✨金のにんじん!!', '#ffd54f'); fx('spark', l.p, l.d); break;
+    case 'star':
+      l.star = 4.5; popup(l, '⭐スター!!', '#fff59d');
+      if (R.t - R.lastBig > 2.5) cutin(l, 'スター!!', `無敵モード ${label(l)}`, 'star');
+      break;
+    case 'banana':
+      R.bananas.push({ p: l.p - 0.008, d: l.d, owner: l, t: R.t });
+      popup(l, '🍌ポイッ', '#fff59d'); break;
+    case 'red': {
+      const ahead = ord.filter(o => !o.rank && o.p > l.p).sort((a, b) => a.p - b.p)[0];
+      if (!ahead) { R.bananas.push({ p: l.p - 0.008, d: l.d, owner: l, t: R.t }); popup(l, '🔴後ろに置いた!', '#ff8a80'); break; }
+      R.shells.push({ kind: 'red', p: l.p, d: l.d, from: l, target: ahead, t0: R.t });
+      popup(l, '🔴赤甲羅!', '#ff8a80'); break;
+    }
+    default: break;
+  }
+}
+
 function step(dt) {
   const t0 = R.t;
   R.t += dt;
@@ -659,6 +706,7 @@ function step(dt) {
   const avgP = running0.reduce((s, l) => s + l.p, 0) / Math.max(1, running0.length);
   const anyFin = R.finished.length > 0;
   const crossed = [];
+  const ord0 = ordered();
 
   for (const l of lanes) {
     l.gait += dt * (l.fall > 0 ? 3 : 14 * (0.6 + l.mul * 0.5));
@@ -673,12 +721,17 @@ function step(dt) {
     l.rb -= dt;
     if (l.rb <= 0) {
       l.rb = 1;
-      if (Math.random() < 0.035 && l.fall <= 0 && l.boost <= 0) { l.boost = 1.4; l.boostMul = 1.8; popup(l, '⚡急加速!!', '#fff176'); }
+      const r = Math.random();
+      if (l.fall <= 0 && l.boost <= 0) {
+        if (r < 0.045) { boost(l, 1.4, 1.8); popup(l, '⚡急加速!!', '#fff176'); }
+        else if (r < 0.06) { boost(l, 2.2, 2.0); popup(l, '🚀ジェット噴射!!', '#80d8ff'); fx('spark', l.p, l.d); }
+      }
     }
     if (l.boost > 0) { v *= l.boostMul; l.boost -= dt; }
+    if (l.star > 0) { v *= 1.5; l.star -= dt; }
     if (l.fall > 0) {
-      v = 0; l.fall -= dt;
-      if (l.fall <= 0) { l.slow = 1.6; popup(l, l.fallType === 'jockey' ? '再騎乗!' : '脱出!', '#b3e5fc'); l.fallType = ''; }
+      v = l.fallType === 'spin' ? v * 0.15 : 0; l.fall -= dt;
+      if (l.fall <= 0) { l.slow = 1.4; popup(l, l.fallType === 'jockey' ? '再騎乗!' : '復活!', '#b3e5fc'); l.fallType = ''; }
     } else if (l.slow > 0) { v *= 0.6; l.slow -= dt; }
     if (anyFin) v *= 1.3;
     if (l.jump > 0) l.jump -= dt;
@@ -688,7 +741,7 @@ function step(dt) {
       if (f.done || np < f.pos) continue;
       f.done = true;
       const r = Math.random();
-      if (R.confirmed === l || r >= 0.3) { l.jump = 0.45; popup(l, 'ジャンプ!', '#fff59d'); continue; }
+      if (l.star > 0 || r >= 0.3) { l.jump = 0.45; popup(l, 'ジャンプ!', '#fff59d'); continue; }
       np = f.pos; l.boost = 0;
       if (r < 0.12) {   // 落馬
         l.fall = 2.2; l.fallType = 'jockey';
@@ -701,19 +754,65 @@ function step(dt) {
     }
     for (const c of l.carrots) { // にんじん
       if (c.done || np < c.pos || l.fall > 0) continue;
-      c.done = true; l.boost = 1.9; l.boostMul = 1.7;
+      c.done = true; boost(l, 1.9, 1.7);
       popup(l, '🥕にんじんダッシュ!', '#ffcc80');
     }
-    // 確定演出が出た馬は抜かれない
-    if (R.confirmed && R.confirmed !== l && !R.confirmed.rank) np = Math.max(l.p, Math.min(np, R.confirmed.p - 0.004));
+    for (const b of R.boxes) {   // アイテムボックス
+      if (l.p >= b.pos || np < b.pos || l.item || R.t - (b.taken[l.idx] ?? -9) < 2.5) continue;
+      b.taken[l.idx] = R.t;
+      const r = ord0.indexOf(l) / Math.max(1, n - 1);
+      l.item = pickItem(r); l.itemT = rand(0.6, 2.2);
+      popup(l, `❓→${ITEMS[l.item].e}${ITEMS[l.item].n}`, '#e1bee7');
+    }
+    for (const pn of R.panels) { // ダッシュパネル
+      if (l.p >= pn.pos || np < pn.pos || l.fall > 0) continue;
+      boost(l, 1.1, 1.75); popup(l, '≫ダッシュパネル!', '#ffe082');
+    }
+    for (const b of R.bananas) { // バナナ
+      if (b.dead || (b.owner === l && R.t - b.t < 1) || Math.abs(l.d - b.d) > 16 || l.p >= b.p || np < b.p) continue;
+      b.dead = true;
+      if (l.star > 0) { popup(l, '⭐バナナ粉砕!', '#fff59d'); continue; }
+      hit(l, 'spin', 1.0, '🍌ツルッ!!'); np = Math.min(np, b.p + 0.002);
+    }
+    // スリップストリーム(すぐ前の馬の後ろに付くと加速)
+    if (l.fall <= 0 && l.boost <= 0) {
+      const near = lanes.some(o => o !== l && !o.rank && o.p - l.p > 0.004 && o.p - l.p < 0.02 && Math.abs(o.d - l.d) < 22);
+      l.slip = near ? l.slip + dt : Math.max(0, l.slip - dt);
+      if (l.slip > 1.3) { l.slip = -2; boost(l, 1.2, 1.6); popup(l, '🌀スリップストリーム!', '#b2ebf2'); }
+    }
+    // アイテムを使う
+    if (l.item && l.fall <= 0 && (l.itemT -= dt) <= 0) useItem(l, ord0);
     if (np >= 1) crossed.push({ l, at: t0 + (np > l.p ? (1 - l.p) / (np - l.p) : 1) * dt });
     l.p = np;
   }
+  R.bananas = R.bananas.filter(b => !b.dead && b.p > -0.5);
+
+  // 甲羅の移動・命中
+  for (const s of R.shells) {
+    const tg = s.target;
+    if (tg.rank || R.t - s.t0 > 6) { s.dead = true; continue; }
+    if (s.kind === 'red') {
+      s.p += BASE * 3.4 * dt;
+      s.d += (tg.d - s.d) * Math.min(1, dt * 4);
+      if (s.p >= tg.p - 0.002) { s.dead = true; hit(tg, 'spin', 1.3, '🔴赤甲羅ヒット!'); fx('boom', tg.p, tg.d); }
+    } else { // 青甲羅:先頭めがけて一直線
+      s.p += Math.max(BASE * 5, (tg.p - s.p) * 1.6) * dt;
+      s.d += (tg.d - s.d) * Math.min(1, dt * 3);
+      if (s.p >= tg.p - 0.001) {
+        s.dead = true; hit(tg, 'boom', 2.0, '💥ドカーン!!');
+        fx('bigboom', tg.p, tg.d); flash('#ffffff');
+      }
+    }
+  }
+  R.shells = R.shells.filter(s => !s.dead);
+  R.fx = R.fx.filter(f => R.t - f.t0 < 1);
+
   // 着順:ゴールラインを越えた正確な時刻順に確定
   crossed.sort((a, b) => a.at - b.at || b.l.p - a.l.p).forEach(({ l, at }) => {
     R.finished.push(l);
     l.rank = R.finished.length;
     l.finT = at;
+    l.item = null;
     popup(l, `🏁${l.rank}着!`, '#fff');
     if (l.rank === 1) { cutin(l, '1着ゴール!!', label(l), 'goal'); flash('#ffd60a'); }
   });
@@ -741,20 +840,14 @@ function step(dt) {
     R.ev2Done = true;
     const cand = running.slice(Math.floor(running.length / 2)).filter(l => l.fall <= 0);
     const tg = cand[Math.floor(Math.random() * cand.length)];
-    if (tg && !late && !R.confirmed) { tg.boost = 2.8; tg.boostMul = 1.75; cutin(tg, 'ラストスパート!', label(tg), 'chance'); popup(tg, '💨スパート!', '#80d8ff'); }
+    if (tg && !late) { boost(tg, 2.8, 1.75); cutin(tg, 'ラストスパート!', label(tg), 'chance'); popup(tg, '💨スパート!', '#80d8ff'); }
   }
-  // 1着確定演出
-  if (!R.confirmed && !R.finished.length && running.length >= 2) {
-    const [a, b] = running;
-    if (a.p > 0.82 && a.p - b.p >= 0.06 && a.fall <= 0) {
-      R.confirmed = a; a.boost = 0;
-      cutin(a, '1着確定!!', label(a), 'confirm', true); flash('#ffd60a');
-    }
-  }
-  // ビリ確定演出
-  if (!R.lastConfirmed && n >= 2 && R.finished.length === n - 1) {
-    R.lastConfirmed = true;
-    cutin(running[0], 'ビリ確定…', `漢は ${running[0].name} さん!?`, 'last', true); flash('#000');
+  // 救済措置:終盤のランダムなタイミングで最後尾から先頭へ青甲羅
+  if (!R.blueDone && !R.finished.length && running.length >= 2 && leaderP >= R.blueAt) {
+    R.blueDone = true;
+    const from = running[running.length - 1], tg = running[0];
+    R.shells.push({ kind: 'blue', p: from.p, d: from.d, from, target: tg, t0: R.t });
+    cutin(from, '青甲羅!!', `救済措置発動 → ${tg.horse.name}`, 'blue', true); flash('#3a86ff');
   }
   if (R.finished.length === n) R.done = true;
   R.popups = R.popups.filter(p => R.t - p.t0 < 1.4);
@@ -815,7 +908,7 @@ function updateStandings() {
   if (now - lastStand < 150) return;
   lastStand = now;
   const el = $('#standings'); if (!el || !R) return;
-  el.innerHTML = ordered().map((l, i) => `<li class="${l.rank ? 'fin' : ''}"><span class="ps">${l.rank ? l.rank + '着' : i + 1}</span><span class="dot" style="--c:${l.horse.color}"></span>${esc(l.name)}${l.fall > 0 ? (l.fallType === 'jockey' ? ' 💫' : ' 💦') : l.boost > 0 ? ' 🔥' : ''}</li>`).join('');
+  el.innerHTML = ordered().map((l, i) => `<li class="${l.rank ? 'fin' : ''}"><span class="ps">${l.rank ? l.rank + '着' : i + 1}</span><span class="dot" style="--c:${l.horse.color}"></span>${esc(l.name)}${l.fall > 0 ? (l.fallType === 'jockey' ? ' 💫' : l.fallType === 'boom' ? ' 💥' : l.fallType === 'spin' ? ' 🌀' : ' 💦') : l.star > 0 ? ' ⭐' : l.boost > 0 ? ' 🔥' : ''}${l.item && !l.rank ? ` <small>${ITEMS[l.item].e}</small>` : ''}</li>`).join('');
 }
 
 const EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
@@ -864,6 +957,40 @@ function drawRace(dt = 1 / 60) {
       c.restore();
     });
   });
+  // ダッシュパネル(コース幅いっぱいの矢印)
+  R.panels.forEach(pn => {
+    const q = lanePos(g, pn.pos, 0);
+    c.save(); c.translate(q.x, q.y); c.rotate(q.a);
+    c.fillStyle = '#ffb300'; c.fillRect(-14, -g.TB / 2 + 4, 28, g.TB - 8);
+    c.strokeStyle = '#fff3c4'; c.lineWidth = 3;
+    const off = (R.t * 40) % 10;
+    for (let y = -g.TB / 2 + 12; y < g.TB / 2 - 8; y += 16) {
+      c.beginPath(); c.moveTo(-8 + off - 5, y - 5); c.lineTo(-2 + off - 5, y); c.lineTo(-8 + off - 5, y + 5); c.stroke();
+      c.beginPath(); c.moveTo(2 + off - 5, y - 5); c.lineTo(8 + off - 5, y); c.lineTo(2 + off - 5, y + 5); c.stroke();
+    }
+    c.restore();
+  });
+  // アイテムボックス(レーンごと、取られると一定時間消える)
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  R.boxes.forEach(b => {
+    R.lanes.forEach(l => {
+      if (R.t - (b.taken[l.idx] ?? -9) < 2.5) return;
+      const q = lanePos(g, b.pos, l.d);
+      c.save(); c.translate(q.x, q.y); c.rotate(-g.rot + Math.sin(R.t * 3 + l.idx) * 0.35);
+      const hue = (R.t * 120 + l.idx * 40) % 360;
+      c.fillStyle = `hsla(${hue},90%,60%,.92)`; c.strokeStyle = '#fff'; c.lineWidth = 2;
+      c.beginPath(); c.roundRect ? c.roundRect(-8, -8, 16, 16, 4) : c.rect(-8, -8, 16, 16); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.font = '900 12px sans-serif'; c.fillText('?', 0, 1);
+      c.restore();
+    });
+  });
+  // バナナ
+  R.bananas.forEach(b => {
+    const q = lanePos(g, b.p, b.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    c.font = `17px ${EMOJI}`; c.fillText('🍌', 0, 0);
+    c.restore();
+  });
   // スタートゲート(開くと上に消える)
   if (R.phase !== 'run' || R.gateT < 0.6) {
     const a = R.phase === 'run' ? 1 - R.gateT / 0.6 : 1;
@@ -882,10 +1009,21 @@ function drawRace(dt = 1 / 60) {
   list.forEach(({ l, q }) => {
     const jk = l.jump > 0 ? Math.sin((1 - l.jump / 0.45) * Math.PI) : 0;
     const fallen = l.fall > 0 && l.fallType === 'jockey';
+    if (l.star > 0) { // スター中は虹色に光る
+      c.save(); c.translate(q.x, q.y);
+      const hue = (R.t * 400) % 360;
+      const gr = c.createRadialGradient(0, -8, 4, 0, -8, 40);
+      gr.addColorStop(0, `hsla(${hue},100%,70%,.9)`); gr.addColorStop(1, `hsla(${(hue + 120) % 360},100%,60%,0)`);
+      c.fillStyle = gr; c.beginPath(); c.arc(0, -8, 40, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    const boom = l.fall > 0 && l.fallType === 'boom';
     drawHorseOnTrack(c, g, q, l.horse, l.gait, {
-      scale: 1.3 + jk * 0.3, hop: jk * 12, boost: l.boost > 0 && l.fall <= 0, t: R.t, mem: l,
+      scale: 1.3 + jk * 0.3, hop: jk * 12 + (boom ? Math.max(0, l.fall - 1.2) * 40 : 0), boost: (l.boost > 0 || l.star > 0) && l.fall <= 0, t: R.t, mem: l,
       noJockey: fallen, wobble: l.fall > 0 && l.fallType === 'snag', idle: R.phase !== 'run' && R.phase !== 'entry',
+      spin: l.fall > 0 && (l.fallType === 'spin' || boom) ? R.t * (boom ? 14 : 20) : 0,
     });
+    if (boom) { c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.font = `22px ${EMOJI}`; c.globalAlpha = 0.85; c.fillText('💨', -14 + Math.sin(R.t * 9) * 4, 6); c.restore(); }
     if (fallen) { // ジョッキーがコロコロ転がる
       c.save(); c.translate(q.x, q.y); c.rotate(-g.rot); c.scale(l.face || 1, 1);
       const back = (2.2 - l.fall) * 8;
@@ -896,6 +1034,49 @@ function drawRace(dt = 1 / 60) {
       c.restore();
     }
   });
+  // 甲羅
+  R.shells.forEach(s => {
+    const q = lanePos(g, s.p, s.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    if (s.kind === 'blue') {
+      const hy = -22 - Math.sin(R.t * 10) * 4;
+      for (let k = 1; k <= 4; k++) { // 残像
+        const qq = lanePos(g, s.p - k * 0.006, s.d), sp = toScreen(g, qq.x, qq.y), s0 = toScreen(g, q.x, q.y);
+        c.globalAlpha = 0.35 - k * 0.07; c.fillStyle = '#3a86ff';
+        c.beginPath(); c.arc(sp.x - s0.x, sp.y - s0.y + hy, 9 - k, 0, 7); c.fill();
+      }
+      c.globalAlpha = 1;
+      c.fillStyle = '#fff'; // 羽
+      c.beginPath(); c.ellipse(-12, hy - 4 + Math.sin(R.t * 30) * 3, 9, 4, -0.5, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(12, hy - 4 - Math.sin(R.t * 30) * 3, 9, 4, 0.5, 0, 7); c.fill();
+      c.fillStyle = '#1d5fe0'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
+      c.beginPath(); c.arc(0, hy, 10, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#8fd0ff'; c.beginPath(); c.arc(-3, hy - 3, 3, 0, 7); c.fill();
+    } else {
+      c.rotate(R.t * 12);
+      c.fillStyle = '#e63946'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
+      c.beginPath(); c.arc(0, -6, 7.5, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(-2.5, -8.5, 2, 0, 7); c.fill();
+    }
+    c.restore();
+  });
+  // 爆発・キラキラ
+  R.fx.forEach(f => {
+    const k = (R.t - f.t0) / 1;
+    const q = lanePos(g, f.p, f.d);
+    c.save(); c.translate(q.x, q.y); c.rotate(-g.rot);
+    if (f.kind === 'spark') {
+      c.globalAlpha = 1 - k; c.fillStyle = '#fff59d';
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + k; c.beginPath(); c.arc(Math.cos(a) * k * 34, -8 + Math.sin(a) * k * 34, 3 * (1 - k) + 1, 0, 7); c.fill(); }
+    } else {
+      const big = f.kind === 'bigboom' ? 2.2 : 1;
+      c.globalAlpha = Math.max(0, 1 - k);
+      c.fillStyle = '#ffeb3b'; c.beginPath(); c.arc(0, -8, (10 + k * 40) * big, 0, 7); c.fill();
+      c.fillStyle = '#ff6d00'; c.beginPath(); c.arc(0, -8, (6 + k * 28) * big, 0, 7); c.fill();
+      c.font = `${Math.round(26 * big)}px ${EMOJI}`; c.fillText('💥', 0, -10);
+    }
+    c.restore();
+  });
   c.restore();
   // ラベル(画面座標)
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -904,7 +1085,12 @@ function drawRace(dt = 1 / 60) {
     c.fillStyle = l.horse.color; c.strokeStyle = INK; c.lineWidth = 2;
     c.beginPath(); c.arc(s.x, y, 11, 0, Math.PI * 2); c.fill(); c.stroke();
     c.fillStyle = contrast(l.horse.color); c.font = '900 13px sans-serif'; c.fillText(l.no, s.x, y + 0.5);
-    if (l.fall > 0 && l.fallType === 'jockey') { c.font = `18px ${EMOJI}`; c.fillText('💫', s.x + 17, y + 4); }
+    if (l.fall > 0 && l.fallType !== 'snag') { c.font = `18px ${EMOJI}`; c.fillText('💫', s.x + 17, y + 4); }
+    if (l.item && !l.rank) { // 持っているアイテム
+      c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = INK; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(s.x - 22, y, 10, 0, 7); c.fill(); c.stroke();
+      c.font = `13px ${EMOJI}`; c.fillText(ITEMS[l.item].e, s.x - 22, y + 1);
+    }
     if (l.rank) { c.font = '900 15px sans-serif'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(`${l.rank}着`, s.x + 28, y); c.fillStyle = '#ffd60a'; c.fillText(`${l.rank}着`, s.x + 28, y); }
   });
   c.font = '900 34px sans-serif'; c.fillStyle = 'rgba(255,255,255,.85)';

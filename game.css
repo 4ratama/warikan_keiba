@@ -155,6 +155,10 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
 .cutin.chance{--c1:#d14a00;--c2:#ff9a3c;--c3:#fff3a0}
 .cutin.last{--c1:#12002b;--c2:#5a189a;--c3:#ff4d6d}
 .cutin.goal{--c1:#0b6e4f;--c2:#2ec4b6;--c3:#ffe14d}
+.cutin.blue{--c1:#0a2a7a;--c2:#3a86ff;--c3:#9fe7ff}
+.cutin.star{--c1:#ff6a00;--c2:#ffd60a;--c3:#fff}
+.cutin.star .band{animation-name:ci,rainbow;animation-duration:2s,.6s;animation-iteration-count:1,infinite}
+@keyframes rainbow{to{filter:hue-rotate(360deg)}}
 
 /* ---- 結果 ---- */
 .res-hero{text-align:center;margin-bottom:12px}
