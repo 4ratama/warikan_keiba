@@ -293,7 +293,7 @@ function show(stage) {
   M.stage = stage;
   dim.className = 'game-dim' + (stage === 'title' ? ' light' : '') + (stage === 'race' ? ' off' : '');
   if (stage !== 'race') startBg();
-  ({ title: renderTitle, mode: renderMode, intro: renderIntro, cust: renderCust, name: renderName, pass: renderPass, race: renderRace, result: renderResultScreen })[stage]();
+  ({ title: renderTitle, mode: renderMode, intro: renderIntro, cust: renderCust, name: renderName, pass: renderPass, race: renderRace, podium: renderPodium, result: renderResultScreen })[stage]();
   screenEl.scrollTop = 0;
 }
 
@@ -899,7 +899,7 @@ function finishRace() {
   if (ranked.length !== R.lanes.length) return; // 全頭ゴールするまで確定しない
   M.ranking = ranked.map(l => ({ pid: l.pid, horse: l.horse.name, h: l.horse, no: l.no }));
   stopRace();
-  show('result');
+  show('podium');
 }
 
 let lastStand = 0;
@@ -1115,7 +1115,36 @@ function drawRace(dt = 1 / 60) {
   }
 }
 
-/* ---------------- 5. 結果 ---------------- */
+/* ---------------- 5. レース結果(1着を大きく表示) ---------------- */
+function renderPodium() {
+  const n = M.ranking.length;
+  const win = M.ranking[0];
+  const medal = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}着`;
+  const COLORS_CF = ['#ff3d3d', '#ffd60a', '#2ec4b6', '#3a86ff', '#ff5fa2', '#9b5de5', '#fff'];
+  const confetti = Array.from({ length: 46 }, () =>
+    `<i style="left:${rand(0, 100).toFixed(1)}%;background:${pickR(COLORS_CF)};--d:${rand(2.2, 4.2).toFixed(2)}s;--dl:${rand(0, 2.5).toFixed(2)}s;--r:${rand(-540, 540).toFixed(0)}deg;--x:${rand(-60, 60).toFixed(0)}px"></i>`).join('');
+  screenEl.innerHTML = `
+    <div class="podium">
+      <div class="confetti">${confetti}</div>
+      <h2 class="pod-title outline">🏆 レース結果</h2>
+      <div class="winner">
+        <div class="rays"></div>
+        <div class="win-badge">1着</div>
+        <img class="win-horse" src="${horseImage(win.h, 320, 232)}" alt="">
+        <div class="win-name outline">${esc(win.horse)}</div>
+        <div class="who">${esc(personName(win.pid))} さん</div>
+      </div>
+      <ol class="rank-list">${M.ranking.map((r, i) => `
+        <li class="${i === 0 ? 'first' : ''} ${i === n - 1 ? 'last' : ''}" style="animation-delay:${(0.5 + i * 0.12).toFixed(2)}s">
+          <span class="m">${medal(i)}</span><img src="${horseImage(r.h, 80, 58)}" alt="">
+          <span class="t"><b>${esc(personName(r.pid))}</b><small>${r.no}番 ${esc(r.horse)}</small></span>
+          ${i === n - 1 ? '<span class="tag">ビリ</span>' : ''}
+        </li>`).join('')}</ol>
+      <div class="g-row"><button type="button" class="g-btn" data-act="toPay">💸 支払いを発表!</button></div>
+    </div>`;
+}
+
+/* ---------------- 6. 支払い発表 ---------------- */
 function renderResultScreen() {
   const pcts = mPcts(), total = mTotal(), amts = otokoAmounts(total, pcts);
   const n = M.ranking.length;
@@ -1178,6 +1207,7 @@ screenEl.addEventListener('click', e => {
     }
     case 'confirmHorse': confirmHorse(); break;
     case 'skip': skipRace(); break;
+    case 'toPay': show('result'); break;
     case 'again': M.gates = shuffle(M.order); show('race'); break;
     case 'remake': startCustom(); break;
     case 'apply':
