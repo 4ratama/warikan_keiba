@@ -580,7 +580,7 @@ function renderRace() {
         idx: i, no: i + 1, pid, name: personName(pid), horse: h, img: horseImage(h, 150, 110),
         d: n === 1 ? 0 : inner + (outer - inner) * i / (n - 1),
         p: -0.11 - i * 0.012, p0: -0.11 - i * 0.012, mul: 1, tgt: 1, next: 0, fall: 0, fallType: '', slow: 0, boost: 0, boostMul: 1, rb: rand(0, 1),
-        jump: 0, rank: null, finT: null, lowT: -99, gait: Math.random() * 6, item: null, itemT: 0, star: 0, slip: 0,
+        jump: 0, rank: null, finT: null, wasLast: false, gait: Math.random() * 6, item: null, itemT: 0, star: 0, slip: 0,
         rocket: 0, dTgt: 0, dv: 0, steerT: rand(0.3, 1.2), squeeze: 0,
       };
     }),
@@ -883,17 +883,21 @@ function step(dt) {
     l.finT = at;
     l.item = null;
     popup(l, `🏁${l.rank}着!`, '#fff');
-    if (l.rank === 1) { cutin(l, '1着ゴール!!', label(l), 'goal'); flash('#ffd60a'); }
+    if (l.rank === 1) { // 最下位から直接ゴールをさらった時も大逆転
+      if (l.wasLast) cutin(l, '大逆転!!', `最下位から1着ゴール ${label(l)}`, 'reverse'); else cutin(l, '1着ゴール!!', label(l), 'goal');
+      flash('#ffd60a');
+    }
   });
 
   const ord = ordered();
   const running = ord.filter(l => !l.rank);
-  const lowFrom = n >= 3 ? Math.ceil(n * 2 / 3) : 1;
-  ord.forEach((l, i) => { if (i >= lowFrom && !l.rank) l.lowT = R.t; });
+  // 大逆転の判定用: 中盤以降に、はっきり離された最下位になった馬を覚えておく
+  const tail = ord[ord.length - 1];
+  if (!tail.rank && leaderP > 0.45 && ord[0].p - tail.p > 0.06) tail.wasLast = true;
 
   const lead = ord[0];
   if (R.leader && lead !== R.leader && !R.finished.length && lead.p > 0.3) {
-    if (R.t - lead.lowT < 5 && R.t - R.lastBig > 2.5) { cutin(lead, '大逆転!!', label(lead), 'reverse', true); flash('#ff1744'); }
+    if (lead.wasLast) { lead.wasLast = false; cutin(lead, '大逆転!!', `最下位からトップへ ${label(lead)}`, 'reverse', true); flash('#ff1744'); }
     else popup(lead, '👑トップ!', '#ffd60a');
   }
   R.leader = lead;
