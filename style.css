@@ -12,19 +12,24 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 
 /* ---------- ヘッダー(タブ) ---------- */
-.top{position:sticky;top:0;z-index:20;display:flex;justify-content:center;align-items:center;
-  padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:rgba(255,246,239,.9);backdrop-filter:blur(12px)}
+.top{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 10px;
+  padding:calc(14px + env(safe-area-inset-top)) max(14px,calc((100% - 572px)/2)) 10px;background:rgba(255,246,239,.92);backdrop-filter:blur(12px)}
+.logo{margin:0;font-family:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;font-weight:400;font-size:clamp(1.5rem,8vw,2.4rem);line-height:1.1;white-space:nowrap;
+  color:#c1121f;-webkit-text-stroke:5px #1f2340;paint-order:stroke fill;text-shadow:3px 4px 0 rgba(255,154,60,.55);transform:skewX(-6deg)}
+.logo span{font-size:.7em;color:#ffb300;margin-left:2px}
+.tabs{grid-column:1/-1;grid-row:2}
+.tab{flex:1}
 .tabs{display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:var(--shadow);gap:2px}
 .tab{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-weight:800;font-size:.88rem;color:var(--sub);white-space:nowrap;transition:background .2s,color .2s}
 .tab.on{background:var(--pink);color:#fff;box-shadow:0 3px 8px rgba(255,90,121,.35)}
 /* 燃える漢気ボタン */
-.otoko-btn{position:absolute;right:12px;border:2px solid #ffd60a;border-radius:999px;padding:7px 15px;color:#fff;isolation:isolate;cursor:pointer;
-  font-family:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;font-size:1.05rem;line-height:1.2;
+.otoko-btn{position:relative;grid-column:2;grid-row:1;margin-right:4px;border:3px solid #ffd60a;border-radius:999px;padding:11px 26px;color:#fff;isolation:isolate;cursor:pointer;
+  font-family:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;font-size:1.5rem;line-height:1.2;
   background:linear-gradient(0deg,#ffb300 0%,#ff3d00 38%,#b00000 75%,#3d0000 100%);background-size:100% 190%;
-  animation:obBurn .7s ease-in-out infinite alternate}
+  animation:obBurn .7s ease-in-out infinite alternate,obKnock 2.4s ease-in-out infinite}
 .otoko-btn:active{transform:translateY(2px)}
 .otoko-btn .ob-t{position:relative;text-shadow:0 0 4px #000,1px 2px 0 #5a0000,0 -3px 8px #ffd60a}
-.flames-btn{position:absolute;left:0;top:-15px;width:100%;height:28px;z-index:-1;pointer-events:none;overflow:visible}
+.flames-btn{position:absolute;left:0;top:-20px;width:100%;height:38px;z-index:-1;pointer-events:none;overflow:visible}
 .flames-btn path{transform-origin:50% 100%;transform-box:fill-box;animation:obFlame .42s ease-in-out infinite alternate}
 .flames-btn .f1{fill:#e60000}
 .flames-btn .f2{fill:#ff7a00;animation-delay:-.2s;animation-duration:.33s}
@@ -32,7 +37,7 @@ button{cursor:pointer}
 @keyframes obFlame{from{transform:scale(1.04,.8) skewX(5deg)}to{transform:scale(.96,1.18) skewX(-5deg)}}
 @keyframes obBurn{from{background-position:0 100%;box-shadow:0 0 8px 2px rgba(255,111,0,.75),0 0 18px 4px rgba(255,23,68,.4)}
   to{background-position:0 55%;box-shadow:0 0 14px 4px rgba(255,170,0,.9),0 0 28px 8px rgba(255,23,68,.5)}}
-@media (prefers-reduced-motion:reduce){.otoko-btn,.flames-btn path{animation:none}}
+
 
 main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-inset-bottom))}
 .view{animation:fade .25s ease-out}
@@ -155,11 +160,9 @@ main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-in
 @keyframes toast{10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
 
 @media (max-width:560px){
-  .top{justify-content:flex-start}
   .tab{padding:7px 9px;font-size:.78rem}
-  .otoko-btn{padding:6px 12px;font-size:.95rem}
 }
-@media (max-width:350px){ .otoko-btn{padding:6px 8px;font-size:.85rem;right:6px} }
+@media (max-width:350px){ .otoko-btn{padding:9px 16px;font-size:1.2rem} }
 
 /* 支払い画面の左下の歯車 */
 .gear,.gear-menu{position:fixed;left:12px;z-index:50;display:none}
@@ -173,3 +176,13 @@ body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;gap:10px;bottom:calc(
 .gear-menu .gm-wheel::-webkit-scrollbar{display:none}
 .gear-menu .gm-item{height:40px;line-height:40px;scroll-snap-align:center;font-weight:800;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;user-select:none}
 .gear-menu .gm-item.on{opacity:1}
+
+/* 漢気ボタン: 広がる光の輪・走るツヤ・「押せ!」の吹き出し */
+.otoko-btn::before{content:"";position:absolute;inset:-6px;border-radius:999px;border:3px solid #ff3d00;pointer-events:none;animation:obRing 1.2s ease-out infinite}
+.otoko-btn::after{content:"";position:absolute;inset:0;border-radius:999px;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%) no-repeat;background-size:250% 100%;animation:obShine 1.8s linear infinite}
+.ob-tip{position:absolute;left:-14px;bottom:-12px;padding:2px 9px;border-radius:999px;border:2px solid #1f2340;background:#ffd60a;color:#1f2340;font-size:.78rem;transform:rotate(-8deg);animation:obTip .5s ease-in-out infinite alternate;z-index:1}
+@keyframes obRing{from{transform:scale(1);opacity:.9}to{transform:scale(1.35,1.6);opacity:0}}
+@keyframes obShine{0%{background-position:130% 0}55%,100%{background-position:-30% 0}}
+@keyframes obTip{from{translate:0 0;scale:1}to{translate:0 -4px;scale:1.12}}
+@keyframes obKnock{0%,70%,100%{rotate:0deg;scale:1}75%{rotate:-6deg;scale:1.12}80%{rotate:5deg;scale:1.12}85%{rotate:-4deg;scale:1.1}90%{rotate:2deg;scale:1.05}}
+@media (prefers-reduced-motion:reduce){.otoko-btn,.otoko-btn::before,.otoko-btn::after,.ob-tip,.flames-btn path{animation:none}.otoko-btn::before{opacity:0}.otoko-btn::after{background:none}}
