@@ -11,26 +11,33 @@ const RIG = { win: null, lose: null };
   const menu = document.createElement('div');
   menu.className = 'gear-menu'; menu.hidden = true;
   document.body.append(gear, menu);
-  let open = null; // 'win' | 'lose'
+  /* スライダーの位置 0 = 指定なし、1〜 = メンバー */
+  const KEYS = [['win', 'W'], ['lose', 'L']];
+  const indexOf = k => state.people.findIndex(p => p.id === RIG[k]) + 1;
 
   function draw() {
-    menu.innerHTML = [['win', '勝ち'], ['lose', '負け']].map(([k, label]) => `
-      <button type="button" class="gm-head" data-k="${k}">${label}</button>
-      ${open === k ? `<div class="gm-people">${state.people.map(p => `<button type="button" data-pid="${p.id}" class="${RIG[k] === p.id ? 'on' : ''}">${esc(p.name || '名無し')}</button>`).join('')}</div>` : ''}`).join('');
+    menu.innerHTML = KEYS.map(([k, label]) => `
+      <label class="gm-row"><b>${label}</b><input type="range" min="0" max="${state.people.length}" step="1" data-k="${k}" aria-label="${label}"><output></output></label>`).join('');
+    sync();
   }
-  gear.addEventListener('click', () => { menu.hidden = !menu.hidden; open = null; draw(); });
-  menu.addEventListener('click', e => {
-    e.stopPropagation();
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k) open = open === b.dataset.k ? null : b.dataset.k;
-    else if (b.dataset.pid) {
-      const other = open === 'win' ? 'lose' : 'win';
-      RIG[open] = RIG[open] === b.dataset.pid ? null : b.dataset.pid;
-      if (RIG[other] === RIG[open]) RIG[other] = null;
+  /* 入力欄は作り直さずに値と名前だけ更新する(ドラッグが切れないように) */
+  function sync() {
+    for (const [k] of KEYS) {
+      const el = menu.querySelector(`input[data-k="${k}"]`), i = indexOf(k);
+      el.value = i;
+      const p = state.people[i - 1];
+      el.nextElementSibling.textContent = p ? (p.name || '名無し') : '—';
     }
-    draw();
+  }
+  gear.addEventListener('click', () => { menu.hidden = !menu.hidden; if (!menu.hidden) draw(); });
+  menu.addEventListener('input', e => {
+    const k = e.target.dataset.k, other = k === 'win' ? 'lose' : 'win';
+    const p = state.people[Number(e.target.value) - 1];
+    RIG[k] = p ? p.id : null;
+    if (RIG[other] === RIG[k]) RIG[other] = null;
+    sync();
   });
-  document.addEventListener('click', e => { if (e.target !== gear && !menu.contains(e.target)) menu.hidden = true; });
+  document.addEventListener('pointerdown', e => { if (e.target !== gear && !menu.contains(e.target)) menu.hidden = true; });
   document.querySelector('.tabs').addEventListener('click', () => { menu.hidden = true; });
 })();
 

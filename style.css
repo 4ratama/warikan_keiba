@@ -151,8 +151,8 @@ main{max-width:600px;margin:0 auto;padding:8px 14px calc(30px + env(safe-area-in
 /* 支払い画面の左下の歯車 */
 .gear,.gear-menu{position:fixed;left:12px;z-index:50;display:none}
 body[data-tab="pay"] .gear{display:block;bottom:calc(12px + env(safe-area-inset-bottom));width:40px;height:40px;border:0;border-radius:50%;background:rgba(31,35,64,.28);color:#fff;font-size:1.2rem;cursor:pointer}
-body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;flex-direction:column;gap:6px;bottom:calc(60px + env(safe-area-inset-bottom));width:200px;padding:10px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-.gear-menu button{font:inherit;font-weight:800;border:0;border-radius:10px;cursor:pointer;color:#1f2340;background:#f0f0f5;padding:8px 12px}
-.gear-menu .gm-people{display:flex;flex-wrap:wrap;gap:5px}
-.gear-menu .gm-people button{border-radius:999px;padding:5px 11px;font-size:.85rem}
-.gear-menu .gm-people button.on{background:#1f2340;color:#fff}
+body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;flex-direction:column;gap:14px;bottom:calc(60px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px));padding:14px;border-radius:16px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.gear-menu .gm-row{display:flex;align-items:center;gap:10px;color:#1f2340}
+.gear-menu .gm-row b{width:1.2em;font-size:1.2rem}
+.gear-menu input[type=range]{flex:1;min-width:0;height:36px;accent-color:#1f2340;touch-action:none}
+.gear-menu output{width:5.5em;font-weight:800;font-size:.9rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
