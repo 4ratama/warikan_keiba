@@ -289,3 +289,15 @@ main .otoko-note{padding:8px 12px;font-size:.85rem}
 /* 一覧では漢気ボタンを静かにして、金額に目が行くようにする */
 body[data-tab="list"] .otoko-btn,body[data-tab="list"] .otoko-btn::before,body[data-tab="list"] .otoko-btn::after,body[data-tab="list"] .flames-btn path{animation:none}
 body[data-tab="list"] .otoko-btn::before,body[data-tab="list"] .otoko-btn::after,body[data-tab="list"] .ob-tip{display:none}
+
+/* ---------- 背景は虹色の放射(ゆっくり回る) ---------- */
+body{background:#ff3d7f}
+body::before{inset:-60vmax;background:
+  repeating-conic-gradient(rgba(255,255,255,.22) 0 5deg,transparent 5deg 15deg),
+  conic-gradient(#ff1744,#ff9100,#ffea00,#00e676,#00b0ff,#651fff,#ff2d95,#ff1744);
+  animation:bgSpin 40s linear infinite}
+@keyframes bgSpin{to{transform:rotate(360deg)}}
+.top{background:rgba(12,6,8,.78)}
+main .link-btn{display:table;background:#150f11;color:#f6ead2;padding:5px 14px}
+@media (prefers-reduced-motion:reduce){body::before{animation:none}}
+body[data-tab="pay"] .gear{background:rgba(12,6,8,.45)}
