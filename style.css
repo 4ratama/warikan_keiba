@@ -186,3 +186,82 @@ body[data-tab="pay"] .gear-menu:not([hidden]){display:flex;gap:10px;bottom:calc(
 @keyframes obTip{from{translate:0 0;scale:1}to{translate:0 -4px;scale:1.12}}
 @keyframes obKnock{0%,70%,100%{rotate:0deg;scale:1}75%{rotate:-6deg;scale:1.12}80%{rotate:5deg;scale:1.12}85%{rotate:-4deg;scale:1.1}90%{rotate:2deg;scale:1.05}}
 @media (prefers-reduced-motion:reduce){.otoko-btn,.otoko-btn::before,.otoko-btn::after,.ob-tip,.flames-btn path{animation:none}.otoko-btn::before{opacity:0}.otoko-btn::after{background:none}}
+
+/* =========================================================
+   漢テーマ(黒鉄・金・赤の劇画風)。ゲーム画面(.game)には影響させない
+   ========================================================= */
+body{background:#0d0a0b;color-scheme:light;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  repeating-conic-gradient(from 0deg at 50% -10%,rgba(193,18,31,.22) 0 3deg,transparent 3deg 9deg),
+  radial-gradient(ellipse at 50% 0%,#3a0d10 0%,#140c0e 45%,#08070a 100%)}
+.top,main,.gear-menu,.toast{--card:#1b1517;--ink:#f6ead2;--sub:#b8a58a;--line:#3a2b27;--soft:#251d1e;
+  --pink:#c1121f;--pink-l:#3b1214;--mint:#c9961a;--mint-l:#3a2d0c;--red:#ff5a4d;--r:4px;--shadow:0 10px 24px rgba(0,0,0,.6);
+  --geki:"Reggae One","Hiragino Kaku Gothic StdN",sans-serif;--fude:"Yuji Syuku","Hiragino Mincho ProN",serif;
+  color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif}
+main,.top,.gear-menu{color-scheme:dark}
+
+/* ヘッダー */
+.top{background:linear-gradient(180deg,#000,rgba(20,8,9,.95));border-bottom:4px solid #c9961a;box-shadow:0 4px 0 #7a0a12,0 10px 24px rgba(0,0,0,.6)}
+.logo{font-family:var(--fude);color:#ffd60a;-webkit-text-stroke:6px #16060a;text-shadow:4px 5px 0 #b3001b;font-size:clamp(1.8rem,10vw,2.8rem)}
+.logo span{font-family:var(--geki);color:#fff}
+.tabs{background:#000;border:2px solid #6b5220;border-radius:0;padding:3px}
+.tab{border-radius:0;font-family:var(--geki);font-weight:400;color:#b8a58a;transform:skewX(-10deg)}
+.tab.on{background:linear-gradient(180deg,#e01b24,#7a0a12);color:#ffe9a8;box-shadow:inset 0 0 0 2px #ffd60a}
+
+/* カード: 角ばった鉄板 + 金の縁 */
+main .sheet{background:linear-gradient(180deg,#201819,#150f11);border:2px solid #6b5220;border-radius:4px;box-shadow:0 0 0 1px #000,0 10px 24px rgba(0,0,0,.6);position:relative}
+main .sheet::before,main .sheet::after{content:"";position:absolute;width:14px;height:14px;border:3px solid #ffd60a;z-index:2;pointer-events:none}
+main .sheet::before{left:-2px;top:-2px;border-right:0;border-bottom:0}
+main .sheet::after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+main .sheet-h{background:linear-gradient(90deg,#7a0a12,rgba(122,10,18,.15) 80%);border-bottom:2px solid #6b5220;padding:10px 16px}
+main .sheet-h h2{font-family:var(--fude);font-weight:400;font-size:1.35rem;color:#ffe9a8;text-shadow:2px 3px 0 #000;letter-spacing:.05em}
+main .pill{background:#000;color:#ffd60a;border:1px solid #c9961a;border-radius:0}
+main .sheet.hero{box-shadow:0 0 0 2px #e01b24,0 0 30px rgba(224,27,36,.45)}
+main .sheet.hero .sheet-h{background:linear-gradient(90deg,#c1121f,#3d0000)}
+
+/* 入力欄・ボタン */
+main .add-line,main .field,main .detail{border-radius:2px}
+main .add-line input{background:#0d0a0b;box-shadow:inset 0 0 0 1px #6b5220;border-radius:2px;color:var(--ink)}
+main input::placeholder{color:#7d6f5c}
+main .field{background:#0d0a0b;box-shadow:inset 0 0 0 1px #4a3830}
+main .field:focus-within{box-shadow:0 0 0 2px #ffd60a}
+main .field select option{background:#1b1517;color:#f6ead2}
+main .plus{border-radius:4px;background:linear-gradient(180deg,#ffd60a,#c9961a);color:#16060a;box-shadow:0 4px 0 #6b4a00}
+main .btn-main{font-family:var(--geki);font-weight:400;font-size:1.15rem;letter-spacing:.08em;border-radius:0;color:#fff;text-shadow:2px 2px 0 #3d0000;
+  background:linear-gradient(180deg,#e01b24,#8d0b14);box-shadow:inset 0 0 0 2px #ffd60a,0 5px 0 #3d0000;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
+main .btn-main.small{background:linear-gradient(180deg,#3a2d2a,#171112);box-shadow:inset 0 0 0 2px #c9961a}
+main .btn-soft,main .act,main .btn-del,main .on-h button{border-radius:2px}
+main .btn-soft{background:#3b1214;color:#ffb4a8}
+main .btn-del{background:#3b1214}
+main .act{background:#2f2526}
+main .act-done{background:#3a2d0c;color:#ffd96b}
+main .act-del{background:transparent}
+main .act-del.confirm{background:#c1121f;color:#fff}
+main .link-sm{color:#ffd60a}
+main .tg{border-radius:0;transform:skewX(-10deg);background:#0d0a0b;box-shadow:inset 0 0 0 1px #4a3830;font-family:var(--geki);font-weight:400}
+main .tg:has(input:checked){background:linear-gradient(180deg,#e0a81c,#9a6d08);color:#16060a;box-shadow:inset 0 0 0 1px #ffe9a8}
+
+/* 一覧 */
+main .av{border-radius:4px;box-shadow:0 0 0 2px #000,0 0 0 3px #c9961a;font-family:var(--geki);font-weight:400;text-shadow:1px 1px 0 #000}
+main .icon-btn{color:#7d6f5c}
+main .icon-btn:hover{background:#2f2526}
+main .acc-amt{border-radius:2px;background:#0d0a0b;color:#ffd60a;font-family:var(--geki);font-weight:400}
+main .acc.open .acc-amt{background:#c1121f;color:#fff}
+main .acc.is-done .acc-t b,main .acc.is-done .acc-amt{color:#6f655c}
+main .acc.editing .field{background:#0d0a0b}
+main .tx-amt,main .sheet.hero .tx-amt{font-family:var(--geki);font-weight:400;color:#ffd60a}
+main .tx .tx-arr{color:#e01b24}
+main .done-tag{color:#ffd96b}
+main .pos{color:#6fd7a8}main .neg{color:#ff6b5e}
+main .warn-box{background:#3b1214}
+main .d-row.sum,main .kv{border-color:#4a3830}
+main .otoko-note{background:linear-gradient(135deg,#3b1214,#1b1517);border:2px solid #c9961a;border-radius:4px}
+main .on-rank span,main .on-h button{background:#0d0a0b}
+
+/* 隠しメニュー・通知 */
+body[data-tab="pay"] .gear{background:rgba(201,150,26,.3)}
+body[data-tab="pay"] .gear-menu:not([hidden]){background:#1b1517;border:2px solid #c9961a;border-radius:4px}
+.gear-menu .gm-col{color:#f6ead2}
+.gear-menu .gm-drum::before{background:#3b1214}
+.toast{background:#c1121f;color:#fff;border:2px solid #ffd60a;border-radius:2px}
+main .sheet.hero .sheet-h h2{font-size:1.12rem;white-space:nowrap;letter-spacing:0}
