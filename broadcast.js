@@ -18,6 +18,7 @@ function drawStand(c, W, height, scroll) {
   }
 }
 
+const RUN_SPEED = 1.6; // 背景の流れる速さ(画面幅の何倍/秒)。大きいほど疾走感が出る
 function drawRace() {
   drawMap();
   const c = R.ctx, g = RG, W = g.W, H = g.H;
@@ -39,7 +40,18 @@ function drawRace() {
   const depth = d => clamp((d - R.IN) / ((R.OUT - R.IN) || 1), 0, 1); // 0=奥 1=手前
   const sy = d => H * 0.56 + depth(d) * H * 0.32;
   const unit = d => (W * 0.0064) * (0.82 + depth(d) * 0.3) * R.tv.z;
-  const scroll = camX * pp;
+  // 背景は実際の進み具合より速く流して、疾走感を出す
+  if (R.tv.dist === undefined) { R.tv.dist = 0; R.tv.t = R.t; }
+  const moving = R.phase === 'run' && !R.done;
+  const dash = R.lanes.some(l => !l.rank && (l.boost > 0 || l.rocket > 0)) ? 1.35 : 1;
+  if (moving) R.tv.dist += Math.max(0, R.t - R.tv.t) * W * RUN_SPEED * dash;
+  R.tv.t = R.t;
+  const scroll = R.tv.dist;
+  // コースに置いてある物(障害物・ゴール板など)は、集団の外では速く流れる
+  const stx = p => {
+    const lo = Math.min(tail, camX), far = W * 22;
+    return p > lead ? sx(lead) + (p - lead) * far : p < lo ? sx(lo) + (p - lo) * far : sx(p);
+  };
 
   c.setTransform(R.k, 0, 0, R.k, 0, 0);
   c.clearRect(0, 0, W, H);
@@ -53,16 +65,16 @@ function drawRace() {
   for (let i = 0; i < 40; i++) {
     const y = horizon + 30 + (i * 97) % (H - horizon - 40);
     const x = ((i * 211 - scroll * 1.1) % (W + 120) + W + 120) % (W + 120) - 60;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + 26 + (i % 4) * 12, y - 2); c.stroke();
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (moving ? 90 : 26) + (i % 4) * 30, y - 2); c.stroke();
   }
   const rail = (y, speed) => {
     c.fillStyle = '#f4efe6'; c.strokeStyle = INK; c.lineWidth = 2;
-    for (let x = -((scroll * speed) % 70); x < W + 70; x += 70) { c.fillRect(x, y, 7, 30); c.strokeRect(x, y, 7, 30); }
+    for (let x = -((scroll * speed) % 160); x < W + 160; x += 160) { c.fillRect(x, y, 7, 30); c.strokeRect(x, y, 7, 30); }
     c.fillRect(0, y, W, 8); c.strokeRect(-2, y, W + 4, 8);
   };
   rail(horizon - 4, 0.8);
   // ゴール板
-  const gx = sx(1);
+  const gx = stx(1);
   if (gx < W + 80) {
     c.fillStyle = '#f4efe6'; c.fillRect(gx - 4, H * 0.24, 8, H * 0.7);
     for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? INK : '#fff'; c.fillRect(gx - 7 + (i % 2) * 7, horizon + 10 + i * 30, 7, 30); }
@@ -72,16 +84,16 @@ function drawRace() {
 
   // コース上の物と馬を、奥から順に描く
   const items = [];
-  const put = (p, d, draw) => { const x = sx(p); if (x > -160 && x < W + 160) items.push({ y: sy(d), draw: () => draw(x, sy(d), unit(d)) }); };
+  const put = (p, d, draw, at = sx) => { const x = at(p); if (x > -160 && x < W + 160) items.push({ y: sy(d), draw: () => draw(x, sy(d), unit(d)) }); };
   const emo = (ch, size, dy = 0) => (x, y, u) => { c.font = `${Math.round(size * u / 4)}px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(ch, x, y + dy); };
   R.fences.forEach(f => put(f.pos, f.d, (x, y, u) => {
     c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 2;
     c.fillRect(x - 3 * u, y - 7 * u, 6 * u, 2.4 * u); c.strokeRect(x - 3 * u, y - 7 * u, 6 * u, 2.4 * u);
     c.fillStyle = '#d62828'; c.fillRect(x - 3 * u, y - 7 * u, 2 * u, 2.4 * u);
     c.fillStyle = INK; c.fillRect(x - 2.6 * u, y - 5 * u, u, 5 * u); c.fillRect(x + 1.6 * u, y - 5 * u, u, 5 * u);
-  }));
-  R.carrots.forEach(cr => { if (!cr.done) put(cr.pos, cr.d, emo('🥕', 34)); });
-  R.bananas.forEach(b => put(b.p, b.d, emo('🍌', 30)));
+  }, stx));
+  R.carrots.forEach(cr => { if (!cr.done) put(cr.pos, cr.d, emo('🥕', 34), stx); });
+  R.bananas.forEach(b => put(b.p, b.d, emo('🍌', 30), stx));
   R.shells.forEach(s => put(s.p, s.d, emo(s.kind === 'blue' ? '🔵' : '🔴', 32, s.kind === 'blue' ? -90 : 0)));
   R.rockets.forEach(rk => { if (!rk.dead) put(rk.p, rk.d, emo('🚀', 44, -20)); });
   R.throws.forEach(th => put(th.target.p, th.target.d, emo('🍌', 30, -110)));
@@ -117,6 +129,16 @@ function drawRace() {
   }));
   items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
   rail(H * 0.95, 1.6);
+  if (moving) { // 画面を横切るスピード線
+    c.lineCap = 'round';
+    for (let i = 0; i < 18; i++) {
+      const len = 70 + (i * 53) % 150;
+      const x = W + len - ((scroll * (1.7 + (i % 3) * 0.3) + i * 173) % (W + len * 2));
+      const y = H * 0.12 + (i * 131) % Math.round(H * 0.82);
+      c.strokeStyle = `rgba(255,255,255,${0.18 + (i % 4) * 0.08})`; c.lineWidth = 1.5 + (i % 3);
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + len, y); c.stroke();
+    }
+  }
   // 地響きの描き文字
   if (R.phase === 'run') {
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
