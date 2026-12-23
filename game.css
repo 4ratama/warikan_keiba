@@ -291,3 +291,6 @@ details.g-set summary{cursor:pointer;font-weight:800;font-size:.85rem;color:#666
   .game .ci-main{font-size:clamp(1.4rem,7vw,2.4rem);white-space:nowrap}
   .cutin .ci-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+.cust-btns{flex-wrap:nowrap;gap:6px}
+.game .cust-btns .g-btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;font-size:.92rem;white-space:nowrap}

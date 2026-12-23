@@ -381,6 +381,23 @@ function startCustom() {
   M.draft = makeDraft(M.order[0]);
   show('intro');
 }
+/* カスタムを飛ばす: 残りの人は前回の馬、なければおまかせで決めてレースへ */
+const SKIP_BTN = label => `<div class="g-row" style="margin-top:12px"><button type="button" class="g-btn sub" data-act="skipCust">${label}</button></div>`;
+function skipCustom() {
+  for (; M.turn < M.order.length; M.turn++) {
+    const pid = M.order[M.turn];
+    const d = makeDraft(pid);
+    if (!M.entries[pid] && !state.horses[pid]) { // 初めての人は見た目をランダムに
+      const free = freeCombos(pid), used = new Set(Object.values(M.entries).map(h => h.color));
+      const fresh = free.filter(([c]) => !used.has(c));
+      const [color, pattern] = pickR(fresh.length ? fresh : free);
+      Object.assign(d, randomLook(), { color, pattern });
+    }
+    M.entries[pid] = d;
+  }
+  M.gates = shuffle(M.order);
+  show('race');
+}
 function renderIntro() {
   const pid = M.order[M.turn];
   screenEl.innerHTML = `
@@ -390,6 +407,7 @@ function renderIntro() {
       <p class="outline">トップバッターは…</p>
       <div class="who">${esc(personName(pid))} さん</div>
       <div class="g-row"><button type="button" class="g-btn" data-act="toCust">スタート!</button></div>
+      ${SKIP_BTN('⏩ 馬カスタムをスキップ')}
     </div>`;
 }
 function renderCust() {
@@ -412,8 +430,9 @@ function renderCust() {
           <button type="button" class="arr" data-opt="${o.key}" data-dir="1" aria-label="次へ">▶</button>
         </div>`;
       }).join('')}</div>
-      <div class="g-row">
+      <div class="g-row cust-btns">
         <button type="button" class="g-btn sub" data-act="randomLook">🎲 おまかせ</button>
+        <button type="button" class="g-btn sub" data-act="skipCust">⏩ スキップ</button>
         <button type="button" class="g-btn" data-act="toName">決定 ▶</button>
       </div>
     </div>`;
@@ -499,6 +518,7 @@ function renderPass() {
       <div class="who">${esc(personName(next))} さん</div>
       <p class="outline" style="margin-top:10px;font-size:.9rem">受け取ったらOKを押してね</p>
       <div class="g-row"><button type="button" class="g-btn" data-act="toCust">OK!</button></div>
+      ${SKIP_BTN('⏩ 残りは全部おまかせ')}
     </div>`;
 }
 
@@ -1256,6 +1276,7 @@ screenEl.addEventListener('click', e => {
     case 'defpct': M.pcts = defaultPcts(M.racers.length); renderMode(); break;
     case 'toIntro': if (!$('#modeOk').disabled) startCustom(); break;
     case 'toCust': show('cust'); break;
+    case 'skipCust': skipCustom(); break;
     case 'randomLook': {
       const pid = M.order[M.turn];
       const free = freeCombos(pid);
