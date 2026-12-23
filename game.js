@@ -348,28 +348,26 @@ function updateModeCheck() {
 }
 
 /* ---------------- 3. カスタマイズ ---------------- */
-const comboKey = h => h.color + '|' + h.pattern;
+/* 馬の色は1レースで重複させない */
 function takenBy(exceptPid) {
-  const combos = new Set(), names = new Set();
-  Object.entries(M.entries).forEach(([pid, h]) => { if (pid !== exceptPid) { combos.add(comboKey(h)); names.add(normName(h.name)); } });
-  return { combos, names };
+  const colors = new Set(), names = new Set();
+  Object.entries(M.entries).forEach(([pid, h]) => { if (pid !== exceptPid) { colors.add(h.color); names.add(normName(h.name)); } });
+  return { colors, names };
 }
+/* まだ使われていない色と、模様の組み合わせ */
 function freeCombos(pid) {
-  const { combos } = takenBy(pid);
+  const { colors } = takenBy(pid);
   const free = [];
-  COLORS.forEach(c => PATTERNS.forEach(p => { if (!combos.has(c.c + '|' + p.v)) free.push([c.c, p.v]); }));
+  COLORS.filter(c => !colors.has(c.c)).forEach(c => PATTERNS.forEach(p => free.push([c.c, p.v])));
   return free;
 }
 function makeDraft(pid, forceRandom) {
-  const { combos, names } = takenBy(pid);
+  const { colors, names } = takenBy(pid);
   const saved = !forceRandom && (M.entries[pid] || state.horses[pid]);
   const d = saved ? withDefaults(saved) : { name: '', ...DEFAULT_LOOK };
-  if (combos.has(comboKey(d))) {
-    const used = new Set(Object.values(M.entries).map(h => h.color));
-    const free = freeCombos(pid);
-    const fresh = free.filter(([c]) => !used.has(c));
-    const pick = pickR(fresh.length ? fresh : free);
-    d.color = pick[0]; d.pattern = pick[1];
+  if (colors.has(d.color)) {
+    const [color, pattern] = pickR(freeCombos(pid));
+    d.color = color; d.pattern = pattern;
   }
   if (!d.name || names.has(normName(d.name))) d.name = pickR(HNAMES.filter(n => !names.has(normName(n)))) || '';
   return d;
@@ -388,8 +386,9 @@ function skipCustom() {
     const pid = M.order[M.turn];
     const d = makeDraft(pid);
     if (!M.entries[pid] && !state.horses[pid]) { // 初めての人は見た目をランダムに
-      const free = freeCombos(pid), used = new Set(Object.values(M.entries).map(h => h.color));
-      const fresh = free.filter(([c]) => !used.has(c));
+      // まだの人が前回使った色は、できるだけ空けておく
+      const free = freeCombos(pid), saved = new Set(M.order.slice(M.turn + 1).map(id => state.horses[id]?.color));
+      const fresh = free.filter(([c]) => !saved.has(c));
       const [color, pattern] = pickR(fresh.length ? fresh : free);
       Object.assign(d, randomLook(), { color, pattern });
     }
@@ -413,7 +412,6 @@ function renderIntro() {
 function renderCust() {
   const pid = M.order[M.turn];
   const d = M.draft;
-  const { combos } = takenBy(pid);
   screenEl.innerHTML = `
     <div class="cust">
       <div class="cust-head outline">${esc(personName(pid))} さんの馬 <span class="n">${M.turn + 1} / ${M.order.length}</span></div>
@@ -421,11 +419,10 @@ function renderCust() {
       <div class="opts">${OPTS.map(o => {
         const idx = o.list.findIndex(x => x.v === d[o.key]);
         const it = o.list[idx] || o.list[0];
-        const taken = (o.key === 'pattern' || o.key === 'color') && combos.has(comboKey(d));
         return `<div class="opt">
           <span class="opt-l">${o.label}</span>
           <button type="button" class="arr" data-opt="${o.key}" data-dir="-1" aria-label="前へ">◀</button>
-          <div><div class="opt-v">${it.sw ? `<span class="sw" style="background:${it.sw}"></span>` : ''}${it.pt ? `<span class="pt" style="background-image:url(${tileUrl(d.color, it.v)})"></span>` : ''}${esc(it.n)}${taken ? ' ⚠' : ''}</div>
+          <div><div class="opt-v">${it.sw ? `<span class="sw" style="background:${it.sw}"></span>` : ''}${it.pt ? `<span class="pt" style="background-image:url(${tileUrl(d.color, it.v)})"></span>` : ''}${esc(it.n)}</div>
             <div class="dots">${o.list.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div></div>
           <button type="button" class="arr" data-opt="${o.key}" data-dir="1" aria-label="次へ">▶</button>
         </div>`;
@@ -453,19 +450,13 @@ function drawCustPreview(dt) {
 /* ◀▶ で選択肢を切り替え(色×模様が他の人と被る組み合わせは飛ばす) */
 function cycleOpt(key, dir) {
   const pid = M.order[M.turn];
-  const { combos } = takenBy(pid);
+  const { colors } = takenBy(pid);
   const o = OPTS.find(x => x.key === key);
   let idx = o.list.findIndex(x => x.v === M.draft[key]);
   for (let tries = 0; tries < o.list.length; tries++) {
     idx = (idx + dir + o.list.length) % o.list.length;
-    const next = { ...M.draft, [key]: o.list[idx].v };
-    if (key === 'pattern' && combos.has(comboKey(next))) continue;
+    if (key === 'color' && colors.has(o.list[idx].v)) continue; // ほかの人の色は飛ばす
     M.draft[key] = o.list[idx].v;
-    if (key === 'color' && combos.has(comboKey(M.draft))) {
-      const free = PATTERNS.find(p => !combos.has(M.draft.color + '|' + p.v));
-      if (!free) continue;
-      M.draft.pattern = free.v;
-    }
     break;
   }
   renderCust();
@@ -487,12 +478,12 @@ function renderName() {
 }
 function validateName() {
   const pid = M.order[M.turn];
-  const { combos, names } = takenBy(pid);
+  const { colors, names } = takenBy(pid);
   const d = M.draft;
   let err = '';
   if (!d.name.trim()) err = '名前を入力してください';
   else if (names.has(normName(d.name))) err = 'その名前はほかの馬が使っています';
-  else if (combos.has(comboKey(d))) err = 'その色と模様の組み合わせは使用中です(見た目を変えてください)';
+  else if (colors.has(d.color)) err = 'その色は使用中です(馬の色を変えてください)';
   const e = $('#hErr'); if (e) e.textContent = err;
   const b = $('#hOk'); if (b) b.disabled = !!err;
   return !err;
