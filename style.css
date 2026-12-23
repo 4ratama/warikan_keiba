@@ -301,3 +301,52 @@ body::before{inset:-60vmax;background:
 main .link-btn{display:table;background:#150f11;color:#f6ead2;padding:5px 14px}
 @media (prefers-reduced-motion:reduce){body::before{animation:none}}
 body[data-tab="pay"] .gear{background:rgba(12,6,8,.45)}
+
+/* ---------- 漢の装飾(木札・鋲打ちの鉄板・金) ---------- */
+/* カード: 黒鉄の板に金縁と四隅の鋲 */
+main .sheet,.pay-one,.tx-all{
+  border:3px solid #c9961a;border-radius:2px;
+  box-shadow:0 0 0 3px #0b0707,0 0 0 5px #7a5a12,0 12px 24px rgba(0,0,0,.5);
+  background:
+    radial-gradient(circle at 10px 10px,#fff3b0 0 2px,#c9961a 3px 5px,#000 6px,transparent 7px),
+    radial-gradient(circle at calc(100% - 10px) 10px,#fff3b0 0 2px,#c9961a 3px 5px,#000 6px,transparent 7px),
+    radial-gradient(circle at 10px calc(100% - 10px),#fff3b0 0 2px,#c9961a 3px 5px,#000 6px,transparent 7px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px),#fff3b0 0 2px,#c9961a 3px 5px,#000 6px,transparent 7px),
+    repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px),
+    linear-gradient(170deg,#2a2022,#0f0a0b)}
+/* 名前の印: 角印 */
+main .av{border-radius:2px;box-shadow:inset 0 0 0 2px rgba(255,236,190,.75),0 0 0 2px #000;color:#fff3d6}
+/* 支払いカード: 名前は木札 */
+.pc{position:relative;isolation:isolate}
+.pc::before{content:"漢";position:absolute;z-index:-1;right:-6px;bottom:8px;font-family:var(--geki);font-size:12rem;line-height:1;color:rgba(201,150,26,.1)}
+.pc-who{justify-content:center;width:min(100%,300px);padding:10px 14px;
+  background:repeating-linear-gradient(91deg,rgba(90,45,10,.18) 0 2px,transparent 2px 11px,rgba(90,45,10,.1) 11px 12px,transparent 12px 23px),linear-gradient(180deg,#e9c58a,#b98a4a);
+  border:2px solid #2a1606;box-shadow:inset 0 0 0 2px rgba(255,235,190,.55),0 5px 0 #3a2008;
+  clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%,0 12px)}
+.pc-who b{color:#1a0d04;text-shadow:0 1px 0 rgba(255,240,200,.6)}
+.pc-arr{margin-top:6px;padding:5px 30px;background:#a3101c;color:#fff3d6;letter-spacing:.3em;
+  clip-path:polygon(0 0,100% 0,calc(100% - 16px) 50%,100% 100%,0 100%,16px 50%)}
+.pc-amt{background:linear-gradient(180deg,#fff6c2 10%,#ffd60a 45%,#a87408 55%,#ffe368 90%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:none;filter:drop-shadow(0 3px 0 #5a0008) drop-shadow(0 0 1px #000)}
+/* ボタン類: 打ち出しの金属プレート */
+.seg{border:2px solid #c9961a;box-shadow:0 0 0 3px #0b0707}
+.seg button.on{box-shadow:inset 0 2px 0 #fff3b0,inset 0 -3px 0 #7a5200;font-weight:400}
+.pc-nav button{border:0;color:#1a0d04;background:linear-gradient(180deg,#ffe680,#c9961a 55%,#8a6200);box-shadow:0 4px 0 #4a3300;
+  clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%)}
+.pc-nav button:active{transform:translateY(2px)}
+/* まとめ一覧の行 */
+.tx-all .row{border-left:6px solid #a3101c;border-bottom:1px solid #6b5220}
+.tx-all .tx-amt{font-family:var(--geki);font-weight:400;color:#ffd60a}
+
+/* ---------- 決済画面は揺らさない ---------- */
+html,body{overscroll-behavior:none}
+body[data-tab="list"]::before{animation:none}          /* 回る背景で手前が揺れて見えるので止める */
+body[data-tab="list"] .view{animation:none}
+body[data-tab="list"] main{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+body[data-tab="list"]{min-height:100dvh}
+.pc{overflow:hidden}                                    /* 透かし文字のはみ出しで横にずれないように */
+.pc-track{overflow-y:hidden;touch-action:pan-x pan-y}   /* 縦にぐらつかないように */
+main .sheet .tx-all{border:0;box-shadow:none;background:none}
+#view-list .sheet-h{gap:8px}
+#view-list .sheet-h h2{font-size:1.05rem;min-width:0}
+#view-list .sheet-h .pill{white-space:nowrap;flex:none}

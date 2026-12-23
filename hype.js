@@ -101,8 +101,9 @@ function stepHype(leaderP) {
     const l = lastRunner(R.rig.lose);
     if (l && !R.finished.length) revival(l);
   }
-  // タメ: ゴール直前で暗くして心音
-  if (!h.tame && leaderP >= 0.93 && !R.finished.length && !R.paused) {
+  // タメ: ゴール直前がハナ差(僅差)のときだけ、暗くして心音
+  const top2 = ordered();
+  if (!h.tame && leaderP >= 0.93 && leaderP < 0.98 && top2[0].p - top2[1].p < 0.008 && !R.finished.length && !R.paused) {
     h.tame = true; R.tame = 2.4; R.beat = 0;
     $('#raceBox')?.classList.add('tame');
   }

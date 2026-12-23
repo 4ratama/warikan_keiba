@@ -13,7 +13,7 @@ const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) 
 const normName = s => String(s).normalize('NFKC').trim().toLowerCase();
 const STORE = 'warikan-keiba-v2';
 const MAX_RACERS = 12;
-const AVATAR = ['#ff5a79', '#2ec4b6', '#ffb020', '#7b6cff', '#ff8f5a', '#3a86ff', '#e056c1', '#06b26b', '#9b5de5', '#f15bb5', '#00a6d6', '#ef476f'];
+const AVATAR = ['#a3101c', '#10406e', '#7a5500', '#46246e', '#175c33', '#8f3600', '#0d5c66', '#701447', '#2b3380', '#5c3a1e', '#3d4a52', '#6b0f0f'];
 
 let state = load();
 function load() {
