@@ -44,7 +44,12 @@
   </section>
 
   <!-- 支払い一覧(結果) -->
-  <section class="view" id="view-list" hidden>
+  <section class="view" id="view-list" data-mode="one" hidden>
+    <div class="seg" id="listSeg">
+      <button type="button" data-mode="one" class="on">1件ずつ</button>
+      <button type="button" data-mode="all">まとめ</button>
+      <button type="button" data-mode="detail">内訳</button>
+    </div>
     <div id="otokoNotice"></div>
     <div class="sheet hero">
       <div class="sheet-h"><h2>💸 だれが・だれに・いくら</h2><span class="pill" id="listTotal"></span></div>

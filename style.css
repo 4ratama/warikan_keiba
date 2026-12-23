@@ -265,3 +265,27 @@ body[data-tab="pay"] .gear-menu:not([hidden]){background:#1b1517;border:2px soli
 .gear-menu .gm-drum::before{background:#3b1214}
 .toast{background:#c1121f;color:#fff;border:2px solid #ffd60a;border-radius:2px}
 main .sheet.hero .sheet-h h2{font-size:1.12rem;white-space:nowrap;letter-spacing:0}
+
+/* ---------- 支払い一覧: 一度に一つだけ見せる ---------- */
+.seg{display:flex;gap:4px;margin:2px 0 14px;background:#000;border:2px solid #6b5220;padding:3px}
+.seg button{flex:1;border:0;background:transparent;padding:9px 0;font-family:var(--geki);color:var(--sub);font-size:.9rem}
+.seg button.on{background:linear-gradient(180deg,#ffd60a,#c9961a);color:#16060a}
+#view-list[data-mode="one"] .tx-all,#view-list[data-mode="all"] .pay-one{display:none}
+#view-list:not([data-mode="detail"]) #memberSheet,#view-list:not([data-mode="detail"]) .on-rank,#view-list:not([data-mode="detail"]) #clearOtoko{display:none}
+#view-list[data-mode="detail"] .sheet.hero{display:none}
+#view-list[data-mode="one"] .sheet.hero .sheet-h{display:none}
+main .otoko-note{padding:8px 12px;font-size:.85rem}
+.pc-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.pc-track::-webkit-scrollbar{display:none}
+.pc{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 16px 22px}
+.pc-who{display:flex;align-items:center;gap:12px;max-width:100%}
+.pc-who .av{width:48px;height:48px;font-size:1.3rem}
+.pc-who b{font-family:var(--geki);font-weight:400;font-size:1.7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-arr{color:#ff5a4d;font-family:var(--geki);font-size:1rem}
+.pc-amt{margin-top:10px;font-family:var(--geki);color:#ffd60a;font-size:clamp(2.8rem,15vw,4.4rem);line-height:1.1;white-space:nowrap;text-shadow:0 4px 0 #7a0a12}
+.pc-nav{display:flex;justify-content:space-between;align-items:center;padding:0 16px 16px}
+.pc-nav button{width:64px;height:48px;border:2px solid #c9961a;background:#000;color:#ffd60a;font-size:1.1rem}
+.pc-count{font-family:var(--geki);color:var(--sub)}
+/* 一覧では漢気ボタンを静かにして、金額に目が行くようにする */
+body[data-tab="list"] .otoko-btn,body[data-tab="list"] .otoko-btn::before,body[data-tab="list"] .otoko-btn::after,body[data-tab="list"] .flames-btn path{animation:none}
+body[data-tab="list"] .otoko-btn::before,body[data-tab="list"] .otoko-btn::after,body[data-tab="list"] .ob-tip{display:none}

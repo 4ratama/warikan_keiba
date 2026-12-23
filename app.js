@@ -119,6 +119,7 @@ function settle(bal) {
 let tab = state.people.length ? (state.items.length ? 'list' : 'pay') : 'members';
 function setTab(t) {
   document.body.dataset.tab = t;
+  if (t === 'list') requestAnimationFrame(() => setupPayPosition());
   tab = t;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + t; });
@@ -239,6 +240,37 @@ function refreshItemHead(it) {
 }
 
 /* ---- 支払い一覧(結果)---- */
+/* 1件ずつ大きく見せる。横スワイプか矢印で次へ */
+let payAt = 0;
+function payCards(tx) {
+  payAt = Math.min(payAt, tx.length - 1);
+  const who = id => `<div class="pc-who">${avatar(id)}<b>${esc(personName(id))}</b></div>`;
+  return `<div class="pay-one">
+    <div class="pc-track">${tx.map(t => `<div class="pc">${who(t.from)}<div class="pc-arr">▼ 払う</div>${who(t.to)}<div class="pc-amt">${yen(t.amount)}</div></div>`).join('')}</div>
+    ${tx.length > 1 ? `<div class="pc-nav"><button type="button" data-pc="-1" aria-label="前へ">◀</button><span class="pc-count">${payAt + 1} / ${tx.length}</span><button type="button" data-pc="1" aria-label="次へ">▶</button></div>` : ''}
+  </div>`;
+}
+function setupPayPosition() { const tr = $('.pc-track'); if (tr) tr.scrollLeft = payAt * tr.clientWidth; }
+function setupPayCards() {
+  const tr = $('.pc-track'); if (!tr) return;
+  tr.scrollLeft = payAt * tr.clientWidth;
+  tr.addEventListener('scroll', () => {
+    if (!tr.clientWidth) return;
+    payAt = Math.round(tr.scrollLeft / tr.clientWidth);
+    const c = $('.pc-count'); if (c) c.textContent = `${payAt + 1} / ${tr.children.length}`;
+  }, { passive: true });
+}
+$('#transfers').addEventListener('click', e => {
+  const b = e.target.closest('[data-pc]'); if (!b) return;
+  const tr = $('.pc-track'), n = tr.children.length;
+  tr.scrollTo({ left: ((payAt + Number(b.dataset.pc) + n) % n) * tr.clientWidth, behavior: 'smooth' });
+});
+$('#listSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b) return;
+  $('#view-list').dataset.mode = b.dataset.mode;
+  $$('#listSeg button').forEach(x => x.classList.toggle('on', x === b));
+  setupPayCards();
+});
 const openMembers = new Set();
 function renderList() {
   const r = compute();
@@ -258,9 +290,10 @@ function renderList() {
   }
   $('#memberSheet').hidden = false;
   const tx = settle(r.bal);
-  $('#transfers').innerHTML = warn + (tx.length ? `<ul class="list">${tx.map(t => `
+  $('#transfers').innerHTML = warn + (tx.length ? payCards(tx) + `<ul class="list tx-all">${tx.map(t => `
     <li class="row tx">${avatar(t.from)}<span class="nm">${esc(personName(t.from))}</span><span class="tx-arr">→</span>${avatar(t.to)}<span class="nm">${esc(personName(t.to))}</span><b class="tx-amt">${yen(t.amount)}</b></li>`).join('')}</ul>`
     : '<div class="empty">🎉 精算の必要はありません</div>');
+  setupPayCards();
 
   $('#memberTotals').innerHTML = r.ids.map(id => {
     const burden = Math.round(r.share[id] + r.otk[id]);
